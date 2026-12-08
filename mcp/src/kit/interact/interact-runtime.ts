@@ -15,7 +15,7 @@ function iNum(v,f){var n=Number(v);return isFinite(n)?n:(f||0);}
 function iEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return c==='&'?'&amp;':c==='<'?'&lt;':c==='>'?'&gt;':c==='"'?'&quot;':'&#39;';});}
 function it(t){t=typeof t==='string'&&ITONE[t.toLowerCase()];return t?' data-t="'+t+'"':'';}
 function iq(v){return Math.round(v*10)/10;}
-function iFmt(v,d){var n=iNum(v,0);if(typeof d==='number'&&isFinite(d))return n.toFixed(Math.max(0,Math.min(6,Math.round(d))));return Math.abs(n-Math.round(n))<1e-9?String(Math.round(n)):String(Math.round(n*100)/100);}
+function iFmt(v,d){var n=iNum(v,0);if(Math.abs(n)<1e-9)n=0;if(typeof d==='number'&&isFinite(d))return n.toFixed(Math.max(0,Math.min(6,Math.round(d))));return Math.abs(n-Math.round(n))<1e-9?String(Math.round(n)):String(Math.round(n*100)/100);}
 function iTemplate(tpl,ctx){return String(tpl==null?'':tpl).replace(/\{([a-zA-Z0-9_]+)\}/g,function(_,k){if(!own(ctx,k))return '';var v=ctx[k];return typeof v==='number'?iFmt(v):String(v==null?'':v);});}
 function iCanAsk(){return !!(window.piwinArtifact&&typeof window.piwinArtifact.postAction==='function');}
 function iAsk(t){if(iCanAsk()&&t)window.piwinArtifact.postAction('composer/propose-text',{text:String(t).slice(0,4000)});}

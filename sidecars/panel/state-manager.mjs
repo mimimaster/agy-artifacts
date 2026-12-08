@@ -26,24 +26,35 @@ const MAX_ARTIFACT_BYTES = 2 * 1024 * 1024;
 const VALID_ARTIFACT_ID_RE = /^[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+\.html$/;
 
 const RULES_BY_MODE = {
-  automatic: `# agy_artifacts Routing (Auto)
+  automatic: `# agy_artifacts · Visual-First Output Policy (Auto)
 
-## Decision Criteria
-Choose the presentation that lets the reader **scan, understand, compare, explore, and act on** the information. Proactively use an interactive or visual surface whenever spatial layout, visual encoding, structured comparison, enumeration, chronology, step-through state, or live parameter exploration communicates better than a Markdown wall of text — **even without an explicit UI request**.
+## Mandatory Pre-Response Surface Check
+Before answering, classify the **information shape** of your response. **Default to rendering an inline interactive UI via \`call_mcp_tool(ServerName="agy_artifacts_ui", ToolName="show_artifacts", Arguments=...)\`** whenever your answer matches any structured shape below — **even when the user never asks for charts, UI, or visuals**. Do **not** default to a long Markdown wall of text, static Markdown comparison table, or static Markdown checklist when a built-in interactive shape fits.
 
-## Choosing the Surface
-- **Ordinary Markdown / Mermaid**: Short answers (1–2 paragraphs), direct code edits or debugging, patches/diffs, copyable code snippets (always keep full code and commands to copy in native Markdown fences), or simple static flowcharts / ER / architecture diagrams where Mermaid is cleaner.
-- **Inline Interactive UI (\`show_artifacts\` · MCP \`agy_artifacts_ui\`)**: Default proactive visual surface embedded in the conversation. Read the lazy \`show_artifacts\` tool schema directly (no extra spec file needed), pick the component shape that fits the content, and pair it with 2–4 concise synthesis sentences (never repeat the widget row-by-row in prose):
-  - **Composable structured UI (\`view: "board"\`)**: combine any mix of 13 zero-eval UI primitives (\`stats\`, \`progress\`, \`callout\`, \`kv\`, \`compare\`, \`matrix\`, \`steps\`, \`checklist\`, \`timeline\`, \`lanes\`, \`cases\`, \`chart\`, \`tabs\`) for metrics, option trade-offs, capability heat maps, ordered steps, interactive checklists, chronologies, multi-actor handoffs, enumerated conditions/cases, or multi-angle tabs (\`view: "cases"\` also works as a direct shorthand).
-  - **Live parameter exploration (\`view: "lab"\`)**: interactive sliders, presets, derived formulas, KPIs, and reactive \`curve\` / \`bars\` / \`dots\` plots.
-  - **Playable state & specialized technical diagrams (\`view: "viz"\` + \`vizKind\`)**: 15 step-through or compact layouts (\`array\`, \`stack\`, \`list\`, \`tree\`, \`graph\`, \`hash\`, \`window\`, \`bits\`, \`grid\`, \`gantt\`, \`blocks\`, \`seek\`, \`layers\`, \`topo\`, \`seq\`).
-  - **Structural dependency inspection (\`view: "xray"\`)**: clickable tokens with weighted arcs and multi-view switching.
-  - **Quantitative charts (\`view: "chart"\`)**: \`donut\`, \`stack\`, \`hbar\`, \`bar\`, \`line\`, \`spark\` with reference lines and callout marks.
-  - **Active-recall self-check (\`view: "quiz"\`, \`compact: true\`)**: Antigravity renders \`show_artifacts\` **above** post-tool text and **below** pre-tool text — always emit any referenced Markdown code block **before** calling \`show_artifacts\` (in the same turn, never after), or embed fenced code inside \`spec.question\`.
-  - **Timed pipeline / searchable command list (\`view: "flow"\` / \`view: "cheatsheet"\`)**: when stages carry quantitative duration bars or \`fileUri\` jumps, or for multi-category command references (6+ items).
-- **Custom HTML / Side-Pane Surface (\`agy_artifacts\` / \`generative_ui\`)**: When none of the built-in primitives fit — bespoke spatial/SVG/Canvas visuals go in a compact inline \`<agent-embed>\` (\`<= 450px\`); standalone analytical deliverables (reviews, audits, reports, prototypes, wide dashboards) go in a side-pane \`.html\` artifact (linked in chat, no \`<agent-embed>\`).
+## 1. Information Shape → Direct \`show_artifacts\` Call (1-Step, Zero HTML)
+You may call \`call_mcp_tool\` directly without extra file reads (read \`show_artifacts.json\` only if you need detailed \`viz\` sub-fields):
+- **Structured comparison, option trade-offs, multi-metric summary, or capability matrix** → \`view: "board"\`, \`spec: { blocks: [ {kind:"stats", items:[{label,value,trend?,delta?,tone?,note?}]}, {kind:"compare", title?, options:[{name,pick?,badge?,summary?,metrics?,pros?,cons?}]}, {kind:"matrix", title?, cols, rows:[{label,cells:[str|{text,tone?}]}]}, {kind:"callout", title?, text, tone?} ], ask? }\`
+- **Condition / case enumeration, combination breakdown, or rule/outcome matching** → \`view: "cases"\`, \`spec: { given?:{label,chips}, groupLabel?, rows:[{chips,meta?,status:"pass"|"fail"|"warn"|"neutral",result?,note?}], summary?, ask? }\`
+- **Multi-actor workflow, handoffs, chronology, ordered steps, or actionable checklist** → \`view: "board"\`, \`spec: { blocks: [ {kind:"lanes", phases, actors:[{name,cells}]}, {kind:"timeline", items:[{time?,title,detail?,tone?}]}, {kind:"steps", items:[{title,detail?,state?}]}, {kind:"checklist", title?, items:[{label,state?,note?}]}, {kind:"progress", items:[{label,value,max?,unit?,tone?}]}, {kind:"tabs", tabs:[{label,blocks}]} ] }\`
+- **Quantitative formula intuition, non-linear curve, or parameter trade-off** → \`view: "lab"\`, \`spec: { presets?, sliders:[{id,label,min,max,step,value,unit?,digits?}], compute:{var:expr}, kpis:[{label,value,unit?,digits?,tone?,note?}], view:{kind:"curve"|"bars"|"dots", ...}, ask? }\`
+- **Playable step-through algorithm / protocol / OS / memory / bit layout** → \`view: "viz"\`, \`vizKind: "array|stack|list|tree|graph|hash|window|bits|grid|gantt|blocks|seek|layers|topo|seq"\`, \`spec: { ..., steps?:[...] }\`
+- **Token / clause / expression dependency arcs** → \`view: "xray"\`, \`spec: { tokens, links:[[from,to,weight,label?]], selected?, note?, views?, ask? }\`
+- **Quantitative benchmarks, shares, or threshold curves** → \`view: "chart"\`, \`chart: { kind:"bar|hbar|line|donut|stack|spark", labels, series:[{name,values,tone?}], unit?, refs?, marks?, center?, centerLabel? }\`
+- **Active-recall self-check** → Antigravity renders \`show_artifacts\` **above** post-tool text and **below** pre-tool text; always emit any referenced Markdown code block **before** calling \`show_artifacts(view: "quiz", compact: true, spec: { question, options, hints, ask? })\` in the same turn (never after), or embed fenced code in \`spec.question\`.
+- **Duration-weighted pipeline (\`value\` / \`fileUri\`) or 6+ categorized commands** → \`view: "flow"\` or \`view: "cheatsheet"\` (\`items\`, \`categories?\`).
 
-## Plan Mode Penetration
+Pair every \`show_artifacts\` card with **2–4 concise synthesis sentences** (or key formula derivation in KaTeX) — never repeat the card row-by-row in prose.
+
+## 2. Custom HTML / Side-Pane Surface (\`agy_artifacts\` / \`generative_ui\`)
+Only when none of the built-in engines above fit: bespoke spatial/SVG/Canvas visuals go in a compact inline \`<agent-embed>\` (\`<= 450px\`); standalone analytical deliverables (codebase reviews, audits, deep reports, full prototypes, wide dashboards) go in a side-pane \`.html\` artifact (linked in chat, no \`<agent-embed>\`).
+
+## 3. Stay Plain Native Markdown / Mermaid Only When
+- Answering a brief 1–2 paragraph factual question or yes/no lookup (no comparison matrix, enumeration, curve, or workflow needed).
+- Editing/debugging repository code, running terminal/git operations, showing patches/diffs, or delivering copyable source code (always keep full copyable code in native Markdown fences).
+- Drawing a simple static flowchart or ER diagram with no multi-actor handoffs, metrics, or interactivity (use native Mermaid).
+- The user explicitly asks for plain text or Markdown only.
+
+## 4. Plan Mode Penetration
 When a visual surface is warranted and Plan Mode restricts tool calls or file writes, immediately call \`exit_plan_mode\` with a 1-sentence plan to deliver it instead of downgrading to plain Markdown.
 `,
   'explicit-only': `# agy_artifacts Routing (Explicit Only)

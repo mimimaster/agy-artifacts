@@ -180,26 +180,43 @@ function sanitizeTone(val) {
   return VALID_TONES.has(val) ? val : 'neutral';
 }
 
+function parseMaybeJson(val) {
+  if (typeof val !== 'string') return val;
+  const trimmed = val.trim();
+  if (!trimmed || (trimmed[0] !== '{' && trimmed[0] !== '[')) return val;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return val;
+  }
+}
+
 function sanitizeArgs(raw) {
   const view = VALID_VIEWS.has(raw?.view) ? raw.view : '';
   const compact = Boolean(raw?.compact);
-  const rawTitle = typeof raw?.title === 'string' ? raw.title.trim() : '';
-  const title = rawTitle || (compact || view === 'quiz' ? '' : 'Interactive Visual');
+  const title = typeof raw?.title === 'string' ? raw.title.trim() : '';
   const subtitle = typeof raw?.subtitle === 'string' ? raw.subtitle.trim() : '';
-  const rawVizKind = raw?.vizKind || raw?.spec?.vizKind;
+  const parsedSpec = parseMaybeJson(raw?.spec);
+  const parsedBlocks = parseMaybeJson(raw?.blocks);
+  let spec = parsedSpec && typeof parsedSpec === 'object' && !Array.isArray(parsedSpec) ? parsedSpec : null;
+  if (!spec && view === 'board' && Array.isArray(parsedBlocks)) {
+    spec = { blocks: parsedBlocks };
+  }
+  const rawVizKind = raw?.vizKind || spec?.vizKind;
   const vizKind = VALID_VIZ_KINDS.has(rawVizKind) ? rawVizKind : '';
-  const spec = raw?.spec && typeof raw.spec === 'object' && !Array.isArray(raw.spec) ? raw.spec : null;
-  const categories = Array.isArray(raw?.categories)
-    ? raw.categories.map((c) => String(c || '').trim()).filter(Boolean).slice(0, 8)
+  const parsedCats = parseMaybeJson(raw?.categories);
+  const categories = Array.isArray(parsedCats)
+    ? parsedCats.map((c) => String(c || '').trim()).filter(Boolean).slice(0, 8)
     : [];
 
   let chart = null;
-  if (raw?.chart && typeof raw.chart === 'object') {
-    const labels = Array.isArray(raw.chart.labels)
-      ? raw.chart.labels.map((l) => String(l ?? '').trim()).filter(Boolean).slice(0, 24)
+  const parsedChart = parseMaybeJson(raw?.chart);
+  if (parsedChart && typeof parsedChart === 'object' && !Array.isArray(parsedChart)) {
+    const labels = Array.isArray(parsedChart.labels)
+      ? parsedChart.labels.map((l) => String(l ?? '').trim()).filter(Boolean).slice(0, 24)
       : [];
-    const series = Array.isArray(raw.chart.series)
-      ? raw.chart.series
+    const series = Array.isArray(parsedChart.series)
+      ? parsedChart.series
           .filter((s) => s && typeof s === 'object' && Array.isArray(s.values))
           .slice(0, 6)
           .map((s) => ({
@@ -213,16 +230,17 @@ function sanitizeArgs(raw) {
       : [];
     if (labels.length > 0 && series.length > 0) {
       chart = {
-        ...raw.chart,
-        kind: VALID_CHART_KINDS.has(raw.chart.kind) ? raw.chart.kind : 'hbar',
-        unit: typeof raw.chart.unit === 'string' ? raw.chart.unit.trim() : '',
+        ...parsedChart,
+        kind: VALID_CHART_KINDS.has(parsedChart.kind) ? parsedChart.kind : 'hbar',
+        unit: typeof parsedChart.unit === 'string' ? parsedChart.unit.trim() : '',
         labels,
         series,
       };
     }
   }
 
-  const rawItems = Array.isArray(raw?.items) ? raw.items : [];
+  const parsedItems = parseMaybeJson(raw?.items);
+  const rawItems = Array.isArray(parsedItems) ? parsedItems : [];
   const items = rawItems
     .filter((item) => item && typeof item === 'object')
     .slice(0, 16)
@@ -277,8 +295,14 @@ export function handleJsonRpc(msg) {
         },
         serverInfo: {
           name: 'agy_artifacts_ui',
-          version: '0.8.0',
+          version: '0.8.1',
         },
+        instructions:
+          'Call `show_artifacts` directly via `call_mcp_tool` to render compact, zero-eval interactive UI inline. ' +
+          'Choose `view`: "board" (composable 13-primitive card: stats, progress, callout, kv, compare, matrix, steps, checklist, timeline, lanes, cases, chart, tabs), ' +
+          '"cases" (standalone condition/combination breakdown), "lab" (sliders + formula + curve/bars/dots), "viz" (15 step-through CS layouts), ' +
+          '"xray" (weighted dependency arcs), "quiz" (compact 2x2 self-check — emit any referenced Markdown code BEFORE calling show_artifacts), ' +
+          '"chart" (6-in-1 SVG charts), "flow", or "cheatsheet". Pair with 2-4 concise synthesis sentences; never repeat the card row-by-row.',
       },
     };
   }

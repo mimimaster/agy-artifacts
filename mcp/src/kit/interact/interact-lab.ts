@@ -203,7 +203,12 @@ INTERACT.lab = function (figure, spec) {
     valSpans[s.id] = out;
   });
 
-  var activePreset = presets.length ? 0 : -1;
+  var activePreset = -1;
+  for (var pi = 0; pi < presets.length; pi++) {
+    var pv = iObj(iObj(presets[pi]).values), ok = 0, all = 1;
+    for (var pk in pv) if (own(pv, pk) && own(values, pk)) { ok = 1; if (Math.abs(values[pk] - iNum(pv[pk], 0)) > 1e-6) { all = 0; break; } }
+    if (ok && all) { activePreset = pi; break; }
+  }
   var lastEnv = {};
 
   function computeEnv() {

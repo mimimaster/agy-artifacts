@@ -420,12 +420,25 @@ function renderCompareBlock(block) {
   return wrap;
 }
 
+function stripLeadingOrdinal(text) {
+  return String(text ?? '').replace(/^\s*(?:第\s*\d+\s*[步阶段项]\s*[:：、.\-]?\s*|\d+\s*[.、)\]:：]\s*)/, '').trim() || String(text ?? '');
+}
+
 // ---------------------------------------------------------------------------
 // 7. matrix — Status heat-map comparison matrix (piwin-matrix)
 // ---------------------------------------------------------------------------
 function renderMatrixBlock(block) {
-  const cols = Array.isArray(block.cols) ? block.cols.map((c) => String(c ?? '')) : [];
+  const rawCols = Array.isArray(block.cols) ? block.cols.map((c) => String(c ?? '').trim()) : [];
   const rows = Array.isArray(block.rows) ? block.rows.filter((r) => r && typeof r === 'object') : [];
+  const maxCells = rows.reduce((m, r) => Math.max(m, Array.isArray(r.cells) ? r.cells.length : 0), 0);
+  // Resilience: if the model placed the row-header label into cols[0] (cols.length === maxCells + 1),
+  // hoist cols[0] into rowHeader so data columns never shift right by one slot.
+  let rowHeader = typeof block.rowHeader === 'string' ? block.rowHeader.trim() : '';
+  let cols = rawCols;
+  if (!rowHeader && maxCells > 0 && rawCols.length === maxCells + 1) {
+    rowHeader = rawCols[0];
+    cols = rawCols.slice(1);
+  }
   const wrap = el('div', 'sb-block');
   const hd = renderSectionHead(block);
   if (hd) wrap.appendChild(hd);
@@ -434,17 +447,18 @@ function renderMatrixBlock(block) {
   if (cols.length) {
     const thead = el('thead');
     const tr = el('tr');
-    tr.appendChild(el('th', 'sb-mx-corner', String(block.rowHeader || '')));
+    tr.appendChild(el('th', 'sb-mx-corner', rowHeader));
     for (const c of cols) tr.appendChild(el('th', '', c));
     thead.appendChild(tr);
     table.appendChild(thead);
   }
   const tbody = el('tbody');
+  const colCount = Math.max(cols.length, maxCells);
   for (const r of rows.slice(0, 20)) {
     const tr = el('tr');
     tr.appendChild(el('th', '', String(r.label ?? r.name ?? '')));
     const cells = Array.isArray(r.cells) ? r.cells : [];
-    for (let i = 0; i < Math.max(cols.length, cells.length); i++) {
+    for (let i = 0; i < colCount; i++) {
       const raw = cells[i];
       let text = '';
       let tone = 'neutral';
@@ -485,7 +499,7 @@ function renderStepsBlock(block) {
     li.appendChild(el('span', 'sb-step-dot', markerText));
     const body = el('div', 'sb-step-body');
     const titleRow = el('div', 'sb-step-title-row');
-    titleRow.appendChild(el('strong', 'sb-step-title', String(it.title ?? it.label ?? it.name ?? '')));
+    titleRow.appendChild(el('strong', 'sb-step-title', stripLeadingOrdinal(it.title ?? it.label ?? it.name ?? '')));
     if (it.badge) titleRow.appendChild(el('span', `sb-badge is-${normTone(it.tone, 'neutral')}`, String(it.badge)));
     body.appendChild(titleRow);
     const detail = it.detail ?? it.summary ?? it.note ?? '';
@@ -624,7 +638,7 @@ function renderLanesBlock(block) {
   phases.forEach((p, idx) => {
     const th = el('th', 'sb-lane-phase');
     th.appendChild(el('span', 'sb-lane-num', String(idx + 1)));
-    th.appendChild(el('span', '', p));
+    th.appendChild(el('span', '', stripLeadingOrdinal(p)));
     htr.appendChild(th);
   });
   thead.appendChild(htr);
@@ -728,15 +742,85 @@ function renderBlock(block, ctx, stateKey, depth = 0) {
   return null;
 }
 
+const HEAVY_KINDS = new Set([
+  'compare', 'comparison', 'options',
+  'matrix', 'heatmap', 'table',
+  'lanes', 'swimlane', 'swimlanes',
+  'checklist', 'tasks',
+  'steps', 'stepper',
+  'timeline', 'milestones',
+  'cases', 'breakdown', 'enumeration',
+  'kv', 'meta', 'specs',
+  'chart',
+]);
+
+const DEFAULT_TAB_LABEL = {
+  compare: '方案对比', comparison: '方案对比', options: '方案对比',
+  matrix: '维度矩阵', heatmap: '维度矩阵', table: '对照矩阵',
+  lanes: '角色泳道', swimlane: '角色泳道', swimlanes: '角色泳道',
+  checklist: '自检清单', tasks: '任务清单',
+  steps: '实施步骤', stepper: '实施步骤',
+  timeline: '时间线', milestones: '里程碑',
+  cases: '情况拆解', breakdown: '情况拆解', enumeration: '情况拆解',
+  kv: '核心契约', meta: '规格摘要', specs: '规格摘要',
+  chart: '数据图表',
+};
+
+function shortTabTitle(block, idx) {
+  const kind = String(block.kind ?? block.type ?? '').trim().toLowerCase();
+  const raw = typeof block.title === 'string' ? block.title.trim() : '';
+  if (!raw) return DEFAULT_TAB_LABEL[kind] || `视角 ${idx + 1}`;
+  const compact = raw.replace(/（[^）]*）|\([^)]*\)/g, '').replace(/^[^·]+·\s*/, '').trim();
+  if (compact.length >= 2 && compact.length <= 12) return compact;
+  return DEFAULT_TAB_LABEL[kind] || `${compact.slice(0, 11)}…`;
+}
+
+function autoCompactBlocks(blocks) {
+  const hasExplicitTabs = blocks.some((b) => b && String(b.kind ?? b.type ?? '').toLowerCase() === 'tabs');
+  if (hasExplicitTabs || blocks.length < 3) return blocks;
+
+  const heavyIndices = [];
+  blocks.forEach((b, idx) => {
+    const k = String(b?.kind ?? b?.type ?? '').trim().toLowerCase();
+    if (HEAVY_KINDS.has(k)) heavyIndices.push(idx);
+  });
+  if (heavyIndices.length < 3) return blocks;
+
+  // Keep leading stats/progress above the tabs and trailing callout below the tabs,
+  // and fold the >= 3 heavy middle sections into crisp interactive pill tabs so inline height stays <= 750px.
+  const out = [];
+  const tailCallouts = [];
+  const tabs = [];
+  blocks.forEach((b) => {
+    const k = String(b?.kind ?? b?.type ?? '').trim().toLowerCase();
+    if (tabs.length === 0 && (k === 'stats' || k === 'metrics' || k === 'kpi' || k === 'kpis')) {
+      out.push(b);
+    } else if (k === 'callout' || k === 'note' || k === 'banner') {
+      tailCallouts.push(b);
+    } else {
+      const label = shortTabTitle(b, tabs.length);
+      tabs.push({ label, blocks: [{ ...b, title: '' }] });
+    }
+  });
+  if (tabs.length >= 2) {
+    out.push({ kind: 'tabs', tabs });
+    for (const c of tailCallouts) out.push(c);
+    return out;
+  }
+  return blocks;
+}
+
 export function renderBoardView(spec, ctx) {
   const root = el('div', 'sb-board');
-  const blocks = Array.isArray(spec.blocks)
+  const rawBlocks = Array.isArray(spec.blocks)
     ? spec.blocks
     : Array.isArray(spec.sections)
       ? spec.sections
       : spec.kind || spec.type
         ? [spec]
         : [];
+
+  const blocks = autoCompactBlocks(rawBlocks);
 
   blocks.forEach((b, idx) => {
     const node = renderBlock(b, ctx, `b${idx}`, 0);

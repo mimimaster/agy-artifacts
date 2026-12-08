@@ -127,12 +127,13 @@
   gap: 6px;
 }
 .sb-stat-val {
-  font-size: clamp(18px, 2.8vw, 22px);
+  font-size: clamp(15px, 2.2vw, 20px);
   font-weight: 650;
   letter-spacing: -0.02em;
-  line-height: 1.2;
+  line-height: 1.25;
   color: var(--sa-fg);
   font-variant-numeric: tabular-nums;
+  word-break: keep-all;
 }
 .sb-trend {
   font-size: 11.5px;
@@ -295,8 +296,9 @@
   align-items: baseline;
   gap: 5px;
   font-size: 11.5px;
+  max-width: 100%;
 }
-.sb-opt-mk { color: var(--sa-muted); }
+.sb-opt-mk { color: var(--sa-muted); white-space: nowrap; flex: none; }
 .sb-opt-mv { color: var(--sa-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sb-opt-pts {
   margin: 0;
