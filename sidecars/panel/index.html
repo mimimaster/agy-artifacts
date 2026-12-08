@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>agy_artifacts</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/preload.js"></script>
+</head>
+<body>
+  <div class="app">
+    <!-- 1. Hero Status Card -->
+    <section class="hero" id="hero">
+      <div class="hero-row">
+        <div class="hero-copy">
+          <div class="hero-eyebrow">AGY_ARTIFACTS</div>
+          <div class="hero-state" id="hero-state">
+            <span class="hero-dot" id="hero-dot" aria-hidden="true"></span>
+            <span id="hero-state-text">读取中…</span>
+          </div>
+          <p class="hero-desc" id="hero-desc">正在同步当前插件状态…</p>
+        </div>
+
+        <button
+          id="power"
+          class="switch"
+          type="button"
+          role="switch"
+          aria-checked="false"
+          aria-label="开启或关闭 agy_artifacts"
+        >
+          <span class="switch-thumb"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. Trigger Mode -->
+    <section class="block" id="mode-block">
+      <div class="block-label">触发方式</div>
+      <div class="segmented" id="mode-seg" data-mode="automatic" role="radiogroup" aria-label="触发方式">
+        <span class="seg-thumb" aria-hidden="true"></span>
+        <button type="button" class="seg-opt is-active" data-mode="automatic" role="radio" aria-checked="true">自动具现</button>
+        <button type="button" class="seg-opt" data-mode="explicit-only" role="radio" aria-checked="false">仅在要求时</button>
+      </div>
+      <p class="mode-desc" id="mode-desc">复杂对比、架构图解和报告会主动生成可视化</p>
+    </section>
+
+    <!-- 3. Artifacts Library -->
+    <section class="block library" id="list-view">
+      <div class="lib-head">
+        <div class="lib-head-left">
+          <span class="block-label">Artifacts</span>
+          <span id="list-count" class="lib-count" hidden>0</span>
+        </div>
+        <button id="refresh" class="icon-btn" type="button" title="刷新列表" aria-label="刷新列表"></button>
+      </div>
+
+      <label class="search" for="search">
+        <span id="search-icon" class="search-icon" aria-hidden="true"></span>
+        <input id="search" type="search" placeholder="搜索 Artifacts" autocomplete="off" spellcheck="false" />
+      </label>
+
+      <ul id="list" class="artifact-list"></ul>
+
+      <div id="empty-state" class="empty-state" hidden>
+        <div id="empty-icon" class="empty-icon" aria-hidden="true"></div>
+        <div class="empty-title">还没有 Artifact</div>
+        <div class="empty-sub">在对话中生成内嵌卡片或侧边栏报告后，会出现在这里</div>
+      </div>
+
+      <div id="search-empty" class="search-empty" hidden></div>
+    </section>
+
+    <!-- 4. Detail View -->
+    <section class="detail" id="detail-view" hidden>
+      <div class="detail-bar">
+        <button id="back-btn" class="icon-btn detail-back" type="button" title="返回列表" aria-label="返回列表"></button>
+        <div class="detail-heading">
+          <div id="detail-title" class="detail-title"></div>
+          <div id="detail-meta" class="detail-meta"></div>
+        </div>
+        <div class="detail-actions">
+          <div class="segmented segmented-sm" id="detail-seg" data-view="preview" role="tablist" aria-label="视图切换">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button type="button" class="seg-opt is-active" data-view="preview" role="tab" aria-selected="true">预览</button>
+            <button type="button" class="seg-opt" data-view="source" role="tab" aria-selected="false">源码</button>
+          </div>
+          <button id="copy-btn" class="icon-btn" type="button" title="复制 HTML 源码" aria-label="复制 HTML 源码"></button>
+          <button id="download-btn" class="icon-btn" type="button" title="导出 .html 文件" aria-label="导出 .html 文件"></button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <iframe
+          id="frame"
+          class="stage-frame"
+          sandbox="allow-scripts"
+          referrerpolicy="no-referrer"
+          title="Artifact 沙箱预览"
+        ></iframe>
+        <pre id="src" class="stage-src" hidden><code id="src-code"></code></pre>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

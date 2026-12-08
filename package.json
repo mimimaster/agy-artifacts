@@ -1,0 +1,25 @@
+{
+  "name": "agy-artifacts",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Adaptive interactive visuals plugin for Antigravity: 7 zero-eval inline MCP App engines, <agent-embed> & side-pane HTML reports, and a zero-injection sidecar control panel.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mimimaster/agy-artifacts.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build-app.mjs",
+    "check": "node scripts/check.mjs",
+    "sync": "node scripts/sync-local.mjs",
+    "deploy:local": "node scripts/build-app.mjs && node scripts/check.mjs && node scripts/sync-local.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "esbuild": "^0.25.12"
+  }
+}

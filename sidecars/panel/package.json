@@ -1,0 +1,7 @@
+{
+  "name": "agy-artifacts-panel",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "description": "Sidecar control panel and artifact preview workbench for agy_artifacts."
+}
