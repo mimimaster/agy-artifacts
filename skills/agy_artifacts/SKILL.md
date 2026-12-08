@@ -1,6 +1,6 @@
 ---
 name: agy_artifacts
-description: Author bespoke HTML/Canvas/SVG inline widgets (<agent-embed>) — such as geometry figures, number lines, Venn diagrams, physics/canvas animations — or standalone side-pane HTML visual reports/dashboards beyond the 8 built-in show_artifacts MCP views. Do NOT activate for standard cases, labs, step-through viz, xray, quiz, or charts — call show_artifacts directly for those.
+description: Author bespoke HTML/Canvas/SVG inline widgets (<agent-embed>) or standalone side-pane HTML deliverables (reviews, audits, reports, prototypes, dashboards) beyond the built-in show_artifacts MCP UI catalog. Do NOT activate for standard composable boards (stats/compare/matrix/steps/checklist/timeline/lanes/cases/tabs), labs, step-through viz, xray, quiz, or charts — call show_artifacts directly for those.
 ---
 
 # agy_artifacts Authoring Protocol

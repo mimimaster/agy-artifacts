@@ -14,6 +14,7 @@ function fail(message) {
 // 1. Node ESM syntax checks
 const jsFiles = [
   'mcp/server.mjs',
+  'mcp/src/board-view.js',
   'sidecars/panel/main.mjs',
   'sidecars/panel/state-manager.mjs',
   'scripts/build-app.mjs',
@@ -58,6 +59,10 @@ if (!existsSync(appHtmlPath) || statSync(appHtmlPath).size < 10_000) {
 }
 
 // 5. Kernel safety & theme-token purity checks
+const boardCss = readFileSync(path.join(ROOT, 'mcp/src/board.css'), 'utf8');
+if (/#[0-9a-f]{3,8}\b|rgb\(/i.test(boardCss)) {
+  fail('mcp/src/board.css contains hardcoded hex/rgb color instead of theme tokens');
+}
 const forbiddenRuntimeRe = /\beval\s*\(|new Function|fetch\s*\(|XMLHttpRequest|\bparent\b|\btop\./;
 for (const sub of ['mcp/src/kit/viz', 'mcp/src/kit/interact']) {
   for (const name of readdirSync(path.join(ROOT, sub))) {

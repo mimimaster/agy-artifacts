@@ -50,11 +50,15 @@ try {
   ].join('\n');
   const rawKitJs = Object.values(kitScripts).join('\n');
 
-  // 2. Minify kit CSS/JS and app.css, and bundle app-entry.js with @modelcontextprotocol/ext-apps.
+  // 2. Minify kit CSS/JS and app+board CSS, and bundle app-entry.js with @modelcontextprotocol/ext-apps.
+  const appStyles = [
+    readFileSync(path.join(SRC_DIR, 'app.css'), 'utf8'),
+    readFileSync(path.join(SRC_DIR, 'board.css'), 'utf8'),
+  ].join('\n');
   const [kitCssMin, kitJsMin, appCssMin, appJsBundle] = await Promise.all([
     esbuild.transform(rawKitCss, { loader: 'css', minify: true }),
     esbuild.transform(rawKitJs, { loader: 'js', minify: true }),
-    esbuild.transform(readFileSync(path.join(SRC_DIR, 'app.css'), 'utf8'), { loader: 'css', minify: true }),
+    esbuild.transform(appStyles, { loader: 'css', minify: true }),
     esbuild.build({
       entryPoints: [path.join(SRC_DIR, 'app-entry.js')],
       bundle: true,

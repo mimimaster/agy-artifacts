@@ -1,7 +1,7 @@
 {
   "name": "agy_artifacts",
   "displayName": "agy_artifacts",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "logo": "assets/logo.svg",
   "author": {
     "name": "mimimaster",
@@ -9,7 +9,7 @@
   },
   "homepage": "https://github.com/mimimaster/agy-artifacts",
   "repository": "https://github.com/mimimaster/agy-artifacts",
-  "description": "Proactive adaptive interactive visuals for Antigravity: 8 zero-eval inline engines via show_artifacts MCP App (sample-space case breakdowns, parameter labs, playable step-through viz, X-Ray dependency arcs, compact quizzes, quantitative charts, latency flows, searchable cheatsheets) plus <agent-embed> & side-pane reports.",
+  "description": "Adaptive Intelligent UI & interactive visual artifacts plugin for Antigravity: composable zero-eval UI library (`board` with 13 primitives: stats, compare, matrix, steps, checklist, timeline, lanes, cases, tabs, etc.) + specialized `lab`, `viz`, `xray`, `quiz`, `chart`, `flow`, `cheatsheet` engines, plus `<agent-embed>` & side-pane reports.",
   "suggestedPrompts": [
     "用可调滑块演示 M/M/1 排队模型在利用率超过 80% 后的延迟拐点曲线",
     "分步播放 OAuth 2.0 Authorization Code + PKCE 的完整交互流程",

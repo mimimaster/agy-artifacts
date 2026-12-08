@@ -17,6 +17,7 @@
   --sa-ok: #059669;
   --sa-warn: #d97706;
   --sa-err: #e11d48;
+  --sa-info: var(--sa-c3);
   --sa-c1: #2563eb;
   --sa-c2: #7c3aed;
   --sa-c3: #0891b2;

@@ -17,7 +17,7 @@ const SUPPORTED_VERSIONS = new Set([
   '2024-11-05',
 ]);
 const DEFAULT_VERSION = '2025-03-26';
-const VALID_VIEWS = new Set(['lab', 'viz', 'xray', 'quiz', 'cases', 'chart', 'flow', 'cheatsheet']);
+const VALID_VIEWS = new Set(['board', 'cases', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet']);
 const VALID_VIZ_KINDS = new Set([
   'array', 'stack', 'list', 'tree', 'graph', 'hash', 'window',
   'bits', 'grid', 'gantt', 'blocks', 'seek', 'layers', 'topo', 'seq',
@@ -29,15 +29,20 @@ const SHOW_ARTIFACTS_TOOL = {
   name: 'show_artifacts',
   title: 'Show Artifacts',
   description:
-    'PROACTIVELY render compact interactive visuals inline using 8 built-in zero-eval engines (no hand-written HTML) whenever explaining a problem, concept, probability/combinatorics/logic breakdown, formula trade-off, algorithm, or dataset. Supported `view` modes:\n' +
-    '- "cases": Visual sample-space / case-enumeration / condition-matching breakdown card (reference `given` chips + enumerated `rows` with highlighted item pills + pass/fail check badges + interactive filter pills + ratio summary). Ideal for math/probability/combinatorics/logic problems, wrong-answer explanations, truth tables, and rule/filter match breakdowns. Pass `spec`.\n' +
-    '- "lab": Interactive parameter sandbox (sliders + presets + topologically-evaluated `compute` + KPIs + live `curve`/`bars`/`dots` + `ask` Composer chip). Pass `spec`.\n' +
-    '- "viz": Playable step-through animation (`steps` with `◀ ▶` player) or specialized CS diagrams Mermaid lacks (`array|stack|list|tree|graph|hash|window|bits|grid|gantt|blocks|seek|layers|topo|seq`). Pass `vizKind` + `spec`.\n' +
-    '- "xray": Clickable token/clause/SQL/regex/packet dependency weighted arc inspector (`spec`: `{tokens, links, selected, note, views, ask}`).\n' +
-    '- "quiz": Compact interactive answer pad (`2x2` options + instant misconception feedback + clickable progressive hints). CRITICAL RENDER ORDER: Antigravity renders `show_artifacts` ABOVE your post-tool reply and BELOW text emitted BEFORE the tool call. For code questions, ALWAYS emit the native Markdown code block in your assistant text BEFORE calling `show_artifacts` (in the same turn, NEVER after), then set `compact: true`. If you did not emit the code before calling this tool, include the fenced code inside `spec.question` instead of saying "the code above".\n' +
+    'Render compact, theme-adaptive interactive UI inline using zero-eval built-in components (no hand-written HTML). ' +
+    'Use proactively whenever visual layout, structured comparison, enumeration, chronology, diagrams, or interactive controls communicate better than a Markdown wall of text. Supported `view` modes:\n' +
+    '- "board": Composable Intelligent UI surface (`spec: {blocks: [...], ask?}`) combining any mix of 13 built-in blocks: ' +
+    '`stats` (KPIs + trend deltas), `progress`, `callout`, `kv`, `compare` (side-by-side cards w/ `pick`), `matrix` (heat-map table), ' +
+    '`steps` (numbered status rail), `checklist` (clickable checklist + live counter), `timeline`, `lanes` (multi-actor swimlane w/ `to` handoffs), ' +
+    '`cases` (enumeration/match breakdown w/ filter pills), `chart`, and `tabs` (multi-angle switcher).\n' +
+    '- "cases": Shorthand for a standalone `cases` enumeration/condition-matching breakdown card (`spec`: `{given?, groupLabel?, rows, summary?, ask?}`).\n' +
+    '- "lab": Interactive parameter sandbox (sliders + presets + topologically-evaluated `compute` + KPIs + live `curve`/`bars`/`dots` + `ask` chip). Pass `spec`.\n' +
+    '- "viz": Playable step-through animation (`steps` with `◀ ▶` player) or specialized technical diagrams (`array|stack|list|tree|graph|hash|window|bits|grid|gantt|blocks|seek|layers|topo|seq`). Pass `vizKind` + `spec`.\n' +
+    '- "xray": Clickable token/clause/SQL/regex/packet weighted dependency arc inspector (`spec`: `{tokens, links, selected, note, views, ask}`).\n' +
+    '- "quiz": Compact interactive self-check (`2x2` options + misconception feedback + clickable progressive hints). RENDER ORDER: Antigravity renders `show_artifacts` ABOVE post-tool text and BELOW pre-tool text — always emit any referenced code block in native Markdown BEFORE calling `show_artifacts` (never after), then set `compact: true` (or embed fenced code in `spec.question`).\n' +
     '- "chart": Quantitative SVG chart (`chart`: `{kind: "bar"|"hbar"|"line"|"donut"|"stack"|"spark", labels, series, unit, refs, marks, center, centerLabel, area, values}`).\n' +
-    '- "flow": Multi-stage pipeline stepper — use when stages have quantitative duration/latency bars (`value`) or `fileUri` source jumps; otherwise use Mermaid.\n' +
-    '- "cheatsheet": Searchable, categorized 1-click-copy command reference — use for 6+ commands across multiple categories.',
+    '- "flow": Multi-stage pipeline stepper with quantitative duration/latency bars (`value`) or `fileUri` source jumps.\n' +
+    '- "cheatsheet": Searchable, categorized 1-click-copy command reference (best for 6+ commands).',
   inputSchema: {
     type: 'object',
     required: ['view'],
@@ -47,8 +52,8 @@ const SHOW_ARTIFACTS_TOOL = {
       compact: { type: 'boolean', description: 'When true, omits the top title header so the interactive kernel sits seamlessly right below Markdown prose/code blocks (recommended for quiz)' },
       view: {
         type: 'string',
-        enum: ['cases', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet'],
-        description: 'Interactive visual engine to render',
+        enum: ['board', 'cases', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet'],
+        description: 'Interactive UI engine to render',
       },
       vizKind: {
         type: 'string',
@@ -58,8 +63,21 @@ const SHOW_ARTIFACTS_TOOL = {
       spec: {
         type: 'object',
         description:
-          'Required for view="cases", "lab", "viz", "xray", or "quiz".\n' +
-          '- cases: {given?:{label,chips?:[str|{text,tone?}]}, groupLabel?, rows:[{label?,chips?:[str|{text,tone?:"accent"|"ok"|"warn"|"risk"|"neutral"}], meta?, status?:"pass"|"fail"|"warn"|"neutral", result?, note?}], summary?, ask?:{label,prompt}}.\n' +
+          'Required for view="board", "cases", "lab", "viz", "xray", or "quiz".\n' +
+          '- board: {blocks:[...], ask?:{label,prompt}}. Each block has `kind`:\n' +
+          '  * stats: {title?, items:[{label, value, trend?:"up"|"down"|"flat", delta?, tone?, note?}]}\n' +
+          '  * progress: {title?, items:[{label, value, max?, unit?, tone?, note?}]}\n' +
+          '  * callout: {title?, text, tone?:"ok"|"warn"|"risk"|"info"|"accent"}\n' +
+          '  * kv: {title?, items:[{key, value, code?, badge?, tone?}]}\n' +
+          '  * compare: {title?, options:[{name, pick?, badge?, summary?, metrics?:[{label,value}], pros?:[], cons?:[]}]}\n' +
+          '  * matrix: {title?, cols:[...], rows:[{label, cells:[str|{text,tone?}]}]}\n' +
+          '  * steps: {title?, items:[{title, detail?, state?:"done"|"current"|"blocked"|"todo", badge?}]}\n' +
+          '  * checklist: {title?, items:[str|{label, state?:"done"|"current"|"blocked"|"todo", note?}]}\n' +
+          '  * timeline: {title?, items:[{time?, title, detail?, tone?, badge?}]}\n' +
+          '  * lanes: {title?, phases:[...], actors:[{name, cells:[null|str|{text,to?,tone?}|[...]]}]}\n' +
+          '  * cases: {given?:{label,chips?:[str|{text,tone?}]}, groupLabel?, rows:[{label?,chips?,meta?,status?:"pass"|"fail"|"warn"|"neutral",result?,note?}], summary?}\n' +
+          '  * chart: {title?, chart:{kind,labels,series,...}} | tabs: {tabs:[{label, blocks:[...]}]}\n' +
+          '- cases: same fields as the `cases` block above, plus optional `ask`.\n' +
           '- lab: {presets?:[{label,values}], sliders:[{id,label,min,max,step,value,unit?,digits?}], compute?:{var:expr}, kpis?:[{label,value,unit?,digits?,tone?,note?}], view:{kind:"curve"|"bars"|"dots",...}, ask?:{label,prompt}}.\n' +
           '- viz (flat steps:[{...override, note:"..."}]; tones: accent|ok|warn|risk|info|muted; NEVER nest under state:{}, NEVER quote keys):\n' +
           '  * seq: {actors:[{id,label,icon:"laptop|host|server|db|phone|cloud|router"}], msgs:[{from,to,label}], states?:{actorId:[[label,afterMsgCount]]}, steps:[{upto:1,note:"..."},...]}\n' +
@@ -259,7 +277,7 @@ export function handleJsonRpc(msg) {
         },
         serverInfo: {
           name: 'agy_artifacts_ui',
-          version: '0.7.0',
+          version: '0.8.0',
         },
       },
     };
@@ -305,7 +323,7 @@ export function handleJsonRpc(msg) {
         id,
         result: {
           isError: true,
-          content: [{ type: 'text', text: 'view must be one of: cases, lab, viz, xray, quiz, chart, flow, cheatsheet.' }],
+          content: [{ type: 'text', text: 'view must be one of: board, cases, lab, viz, xray, quiz, chart, flow, cheatsheet.' }],
         },
       };
     }
@@ -358,7 +376,7 @@ export function handleJsonRpc(msg) {
         }
       }
     }
-    if ((args.view === 'cases' || args.view === 'lab' || args.view === 'xray' || args.view === 'quiz') && !args.spec) {
+    if ((args.view === 'board' || args.view === 'cases' || args.view === 'lab' || args.view === 'xray' || args.view === 'quiz') && !args.spec) {
       return {
         jsonrpc: '2.0',
         id,

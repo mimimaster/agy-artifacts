@@ -3,6 +3,7 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables,
 } from '@modelcontextprotocol/ext-apps';
+import { renderBoardView, renderCasesBlock } from './board-view.js';
 
 const PASSTHROUGH_SCHEMA = {
   '~standard': {
@@ -266,7 +267,7 @@ function normalizeData(raw) {
         })
     : [];
 
-  const validViews = ['cases', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet'];
+  const validViews = ['board', 'cases', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet'];
   const view = validViews.includes(raw.view) ? raw.view : raw.chart ? 'chart' : 'flow';
 
   return {
@@ -969,224 +970,18 @@ function renderCheatsheetView(data) {
   return wrap;
 }
 
-let casesFilter = 'all';
+let boardState = new Map();
 
-function normCaseChip(raw) {
-  if (raw === null || raw === undefined) return null;
-  if (typeof raw !== 'object') return { text: String(raw), tone: 'neutral' };
-  const text = String(raw.text ?? raw.label ?? raw.value ?? '').trim();
-  if (!text) return null;
-  let tone = typeof raw.tone === 'string' ? raw.tone.toLowerCase() : '';
-  if (!tone && (raw.active || raw.highlight || raw.match || raw.selected)) tone = 'accent';
-  if (tone === 'success' || tone === 'green' || tone === 'pass') tone = 'ok';
-  else if (tone === 'danger' || tone === 'error' || tone === 'red' || tone === 'fail') tone = 'risk';
-  else if (tone === 'warning' || tone === 'amber') tone = 'warn';
-  else if (tone === 'blue' || tone === 'primary') tone = 'accent';
-  else if (!['neutral', 'accent', 'ok', 'warn', 'risk', 'info'].includes(tone)) tone = 'neutral';
-  return { text, tone };
-}
-
-function normCaseStatus(raw) {
-  if (raw === true) return 'pass';
-  if (raw === false) return 'fail';
-  const s = String(raw ?? '').trim().toLowerCase();
-  if (['pass', 'ok', 'match', 'matched', 'yes', 'true', 'valid', 'success', 'hit'].includes(s)) return 'pass';
-  if (['fail', 'risk', 'danger', 'error', 'miss', 'no', 'false', 'invalid', 'reject'].includes(s)) return 'fail';
-  if (['warn', 'warning', 'partial', 'edge'].includes(s)) return 'warn';
-  return 'neutral';
-}
-
-function makeStatusBadge(status, resultText) {
-  const badge = el('span', `sa-case-res is-${status}`);
-  if (status === 'pass' || status === 'fail' || status === 'warn') {
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('viewBox', '0 0 16 16');
-    svg.setAttribute('width', '15');
-    svg.setAttribute('height', '15');
-    svg.setAttribute('aria-hidden', 'true');
-    const circle = document.createElementNS(svgNS, 'circle');
-    circle.setAttribute('cx', '8');
-    circle.setAttribute('cy', '8');
-    circle.setAttribute('r', '6.5');
-    circle.setAttribute('fill', 'none');
-    circle.setAttribute('stroke', 'currentColor');
-    circle.setAttribute('stroke-width', '1.4');
-    svg.appendChild(circle);
-    const path = document.createElementNS(svgNS, 'path');
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', 'currentColor');
-    path.setAttribute('stroke-width', '1.5');
-    path.setAttribute('stroke-linecap', 'round');
-    path.setAttribute('stroke-linejoin', 'round');
-    if (status === 'pass') {
-      path.setAttribute('d', 'M5.2 8.2 L7.1 10.1 L10.9 6.1');
-    } else if (status === 'fail') {
-      path.setAttribute('d', 'M5.8 5.8 L10.2 10.2 M10.2 5.8 L5.8 10.2');
-    } else {
-      path.setAttribute('d', 'M8 5.2 L8 8.6 M8 10.8 L8 10.9');
-    }
-    svg.appendChild(path);
-    badge.appendChild(svg);
-  }
-  const label = resultText || (status === 'pass' ? '符合' : status === 'fail' ? '不符合' : '');
-  if (label) badge.appendChild(el('span', '', label));
-  return badge;
-}
-
-function renderCasesView(data) {
-  const spec = (data && data.spec && typeof data.spec === 'object') ? data.spec : {};
-  const rawRows = Array.isArray(spec.rows)
-    ? spec.rows
-    : Array.isArray(spec.cases)
-      ? spec.cases
-      : Array.isArray(spec.items)
-        ? spec.items
-        : [];
-
-  const rows = rawRows
-    .filter((r) => r && typeof r === 'object')
-    .map((r) => {
-      const chips = (Array.isArray(r.chips) ? r.chips : Array.isArray(r.items) ? r.items : [])
-        .map(normCaseChip)
-        .filter(Boolean);
-      const status = normCaseStatus(r.status ?? r.match ?? r.valid ?? r.ok);
-      return {
-        label: typeof r.label === 'string' ? r.label.trim() : '',
-        chips,
-        meta: typeof r.meta === 'string' ? r.meta.trim() : typeof r.detail === 'string' ? r.detail.trim() : '',
-        status,
-        result: typeof r.result === 'string' ? r.result.trim() : typeof r.badge === 'string' ? r.badge.trim() : '',
-        note: typeof r.note === 'string' ? r.note.trim() : '',
-      };
-    });
-
-  const passCount = rows.filter((r) => r.status === 'pass').length;
-  const failCount = rows.filter((r) => r.status === 'fail').length;
-  const hasFilter = passCount > 0 && failCount > 0;
-  if (!hasFilter && casesFilter !== 'all') casesFilter = 'all';
-
-  const card = el('div', 'sa-cases-card');
-
-  // 1. Optional "Given / Reference" top row (e.g. 第一个人: [A] [B])
-  if (spec.given && typeof spec.given === 'object') {
-    const gRow = el('div', 'sa-cases-given');
-    const gLeft = el('div', 'sa-cases-given-l');
-    if (spec.given.label) gLeft.appendChild(el('span', 'sa-cases-given-lbl', String(spec.given.label)));
-    if (spec.given.note) gLeft.appendChild(el('span', 'sa-cases-given-note', String(spec.given.note)));
-    gRow.appendChild(gLeft);
-    const gChips = (Array.isArray(spec.given.chips) ? spec.given.chips : [])
-      .map((c) => {
-        const parsed = normCaseChip(c);
-        if (parsed && typeof c !== 'object') parsed.tone = 'accent';
-        return parsed;
-      })
-      .filter(Boolean);
-    if (gChips.length) {
-      const chipWrap = el('div', 'sa-cases-chips');
-      for (const ch of gChips) chipWrap.appendChild(el('span', `sa-case-chip is-${ch.tone}`, ch.text));
-      gRow.appendChild(chipWrap);
-    }
-    card.appendChild(gRow);
-  }
-
-  // 2. Group header + interactive pass/fail filter pills
-  const groupLabel = typeof spec.groupLabel === 'string' ? spec.groupLabel.trim() : '';
-  if (groupLabel || hasFilter) {
-    const bar = el('div', 'sa-cases-bar');
-    bar.appendChild(el('div', 'sa-cases-group', groupLabel || '全部情况'));
-    if (hasFilter) {
-      const tabs = el('div', 'sa-tabs');
-      const defs = [
-        { id: 'all', label: `全部 ${rows.length}` },
-        { id: 'pass', label: `符合 ${passCount}` },
-        { id: 'fail', label: `不符合 ${failCount}` },
-      ];
-      for (const d of defs) {
-        const b = el('button', `sa-tab${casesFilter === d.id ? ' is-active' : ''}`, d.label);
-        b.type = 'button';
-        b.addEventListener('click', () => {
-          casesFilter = d.id;
-          renderBody();
-          syncHostSize(false);
-        });
-        tabs.appendChild(b);
-      }
-      bar.appendChild(tabs);
-    }
-    card.appendChild(bar);
-  }
-
-  // 3. Enumerated rows
-  const visible = rows.filter((r) => (casesFilter === 'all' ? true : r.status === casesFilter));
-  const list = el('div', 'sa-cases-list');
-  for (const row of visible) {
-    const rEl = el('div', `sa-case-row is-${row.status}`);
-    const left = el('div', 'sa-case-left');
-    if (row.chips.length) {
-      const chips = el('div', 'sa-cases-chips');
-      for (const ch of row.chips) chips.appendChild(el('span', `sa-case-chip is-${ch.tone}`, ch.text));
-      left.appendChild(chips);
-    }
-    if (row.label) left.appendChild(el('span', 'sa-case-label', row.label));
-    if (row.meta) left.appendChild(el('span', 'sa-case-meta', row.meta));
-    rEl.appendChild(left);
-
-    if (row.status !== 'neutral' || row.result) {
-      rEl.appendChild(makeStatusBadge(row.status, row.result));
-    }
-    if (row.note) {
-      const wrap = el('div', 'sa-case-wrap');
-      wrap.appendChild(rEl);
-      wrap.appendChild(el('div', 'sa-case-note', row.note));
-      list.appendChild(wrap);
-    } else {
-      list.appendChild(rEl);
-    }
-  }
-  card.appendChild(list);
-
-  // 4. Footer ratio summary & optional ask chip
-  const totalCount = Number.isFinite(Number(spec.ratio?.total)) && Number(spec.ratio.total) > 0
-    ? Number(spec.ratio.total)
-    : rows.length;
-  const matchCount = Number.isFinite(Number(spec.ratio?.match))
-    ? Number(spec.ratio.match)
-    : passCount;
-  const hasRatio = totalCount > 0 && (passCount > 0 || failCount > 0 || spec.ratio);
-  const summaryText = typeof spec.summary === 'string' && spec.summary.trim()
-    ? spec.summary.trim()
-    : hasRatio
-      ? `符合 ${matchCount} / ${totalCount}（${((matchCount / totalCount) * 100).toFixed(1).replace(/\.0$/, '')}%）`
-      : '';
-
-  if (summaryText || (spec.ask && spec.ask.prompt)) {
-    const foot = el('div', 'sa-cases-foot');
-    const sumSide = el('div', 'sa-cases-sum-wrap');
-    if (summaryText) sumSide.appendChild(el('span', 'sa-cases-sum', summaryText));
-    if (hasRatio) {
-      const pct = Math.max(0, Math.min(100, (matchCount / totalCount) * 100));
-      const track = el('div', 'sa-cases-meter');
-      const fill = el('div', 'sa-cases-meter-fill');
-      fill.style.width = `${pct.toFixed(1)}%`;
-      track.appendChild(fill);
-      sumSide.appendChild(track);
-    }
-    foot.appendChild(sumSide);
-    if (spec.ask && typeof spec.ask === 'object' && spec.ask.prompt) {
-      const askBtn = el('button', 'pi-ask', String(spec.ask.label || '继续追问'));
-      askBtn.type = 'button';
-      askBtn.addEventListener('click', () => {
-        const prompt = String(spec.ask.prompt);
-        pickedKey = null;
-        void quoteToComposer(`cases:${Date.now()}`, String(spec.ask.label || '追问'), prompt);
-      });
-      foot.appendChild(askBtn);
-    }
-    card.appendChild(foot);
-  }
-
-  return card;
+function makeBoardContext() {
+  return {
+    state: boardState,
+    onResize: () => syncHostSize(false),
+    onAsk: (label, prompt) => {
+      pickedKey = null;
+      void quoteToComposer(`board:${Date.now()}`, label, prompt);
+    },
+    createChart: (chartSpec) => createKitFigure('data-piwin-chart', chartSpec.kind || 'hbar', chartSpec, ''),
+  };
 }
 
 // ============================================================================
@@ -1240,8 +1035,10 @@ function renderBody() {
   bodySlot.innerHTML = '';
   const view = payload.view;
 
-  if (view === 'cases' && payload.spec) {
-    bodySlot.appendChild(renderCasesView(payload));
+  if (view === 'board' && payload.spec) {
+    bodySlot.appendChild(renderBoardView(payload.spec, makeBoardContext()));
+  } else if (view === 'cases' && payload.spec) {
+    bodySlot.appendChild(renderCasesBlock(payload.spec, makeBoardContext(), 'cases'));
   } else if (view === 'lab' && payload.spec) {
     bodySlot.appendChild(createKitFigure('data-piwin-lab', '', normalizeLabSpec(payload.spec), ''));
   } else if (view === 'viz' && payload.vizKind && payload.spec) {
@@ -1321,7 +1118,7 @@ function setPayload(nextRaw) {
   lastPayloadKey = key;
   payload = normalized;
   activeFlowIdx = 0;
-  casesFilter = 'all';
+  boardState = new Map();
   renderChrome();
   renderBody();
   syncHostSize(true);
@@ -1340,6 +1137,155 @@ function renderLoading(partial) {
 // Standalone QA Fixtures (ONLY runs when window.self === window.top && ?demo=)
 // ============================================================================
 const DEMO_FIXTURES = {
+  board_compare_repro: {
+    title: '消息队列架构选型对比',
+    subtitle: '结合延迟、吞吐与运维成本，中等规模事件总线优先选 NATS JetStream',
+    view: 'board',
+    spec: {
+      blocks: [
+        {
+          kind: 'stats',
+          items: [
+            { label: '目标吞吐', value: '50K/s', trend: 'up', delta: '+40%', tone: 'accent', note: '峰值 3x 缓冲' },
+            { label: '端到端 P99', value: '< 15ms', tone: 'ok', note: '同可用区' },
+            { label: '运维团队', value: '2 人', tone: 'warn', note: '偏好低维护' },
+          ],
+        },
+        {
+          kind: 'compare',
+          title: '候选方案权衡',
+          options: [
+            {
+              name: 'NATS JetStream',
+              pick: true,
+              badge: '推荐',
+              summary: '单二进制零外部依赖，延迟极低且内置持久化流。',
+              metrics: [{ label: 'P99', value: '3ms' }, { label: '内存', value: '~120MB' }],
+              pros: ['部署极简、3 节点即高可用', '天然支持回放与 KV/Object'],
+              cons: ['超大规模生态插件少于 Kafka'],
+            },
+            {
+              name: 'Apache Kafka',
+              badge: '高吞吐',
+              summary: '海量日志与流计算行业标准，生态最全。',
+              metrics: [{ label: 'P99', value: '12ms' }, { label: '内存', value: '4GB+' }],
+              pros: ['百万级吞吐与 Flink 深度集成', '分区重放能力极强'],
+              cons: ['JVM 调优与集群运维成本高'],
+            },
+            {
+              name: 'Redis Streams',
+              badge: '轻量',
+              summary: '复用现有 Redis 即可上线，适合短周期队列。',
+              metrics: [{ label: 'P99', value: '2ms' }, { label: '持久化', value: '偏弱' }],
+              pros: ['零新增组件、接入最快'],
+              cons: ['内存受限，不适合长周期审计日志'],
+            },
+          ],
+        },
+        {
+          kind: 'matrix',
+          title: '关键维度热力对照',
+          cols: ['NATS', 'Kafka', 'Redis Streams'],
+          rows: [
+            { label: '运维复杂度', cells: [{ text: '低', tone: 'ok' }, { text: '高', tone: 'risk' }, { text: '低', tone: 'ok' }] },
+            { label: '持久化回放', cells: [{ text: '强', tone: 'ok' }, { text: '极强', tone: 'ok' }, { text: '有限', tone: 'warn' }] },
+            { label: '百万级吞吐', cells: [{ text: '良好', tone: 'info' }, { text: '极强', tone: 'ok' }, { text: '受内存限', tone: 'warn' }] },
+          ],
+        },
+        {
+          kind: 'callout',
+          tone: 'ok',
+          title: '落地建议',
+          text: '当前 50K/s 且团队精简，优先上线 NATS JetStream；若后续出现数 TB/日离线数仓回放，再按主题桥接至 Kafka。',
+        },
+      ],
+      ask: { label: '给出 NATS 3 节点部署配置', prompt: '基于上述推荐，给出 NATS JetStream 3 节点生产配置与监控指标清单。' },
+    },
+  },
+  board_tabs_repro: {
+    title: '线上发布协作与检查台',
+    subtitle: '一卡切换跨角色泳道交接、发布时间线与交互式上线清单',
+    view: 'board',
+    spec: {
+      blocks: [
+        {
+          kind: 'tabs',
+          tabs: [
+            {
+              label: '跨角色泳道',
+              blocks: [
+                {
+                  kind: 'lanes',
+                  phases: ['变更提交', '灰度验证', '全量放量', '回滚保障'],
+                  actors: [
+                    {
+                      name: '开发者',
+                      cells: [
+                        { text: '提交 PR + 迁移脚本', to: 'CI / 发布台' },
+                        null,
+                        null,
+                        { text: '确认根因并出修补', tone: 'warn' },
+                      ],
+                    },
+                    {
+                      name: 'CI / 发布台',
+                      cells: [
+                        null,
+                        { text: '10% 金丝雀发布', tone: 'accent', to: '监控告警' },
+                        { text: '100% 切换流量', tone: 'ok' },
+                        { text: '1 分钟自动切回旧版本', tone: 'risk' },
+                      ],
+                    },
+                    {
+                      name: '监控告警',
+                      cells: [
+                        null,
+                        { text: '校验 P99 与 5xx 阈值', tone: 'ok', to: 'CI / 发布台' },
+                        { text: '持续观察 30 分钟' },
+                        { text: '错误率 > 1% 触发熔断', tone: 'risk', to: 'CI / 发布台' },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  kind: 'timeline',
+                  title: '关键里程碑',
+                  items: [
+                    { time: 'T + 0m', title: '合并主干并生成不可变镜像', tone: 'ok', detail: '镜像哈希写入发布工单' },
+                    { time: 'T + 10m', title: '10% 灰度流量观察窗口', tone: 'accent', detail: '核对延迟、错误率与慢查询' },
+                    { time: 'T + 30m', title: '全量放量并封板归档', tone: 'info' },
+                  ],
+                },
+              ],
+            },
+            {
+              label: '上线自检清单',
+              blocks: [
+                {
+                  kind: 'checklist',
+                  title: '点击逐项勾选确认',
+                  items: [
+                    { label: '数据库迁移具备向后兼容性', state: 'done', note: '双写字段已提前 1 个版本上线' },
+                    { label: '灰度指标看板与告警阈值就绪', state: 'done' },
+                    { label: '压测验证峰值 QPS 与连接池上限', state: 'current', note: '正在跑最后一轮回归' },
+                    { label: '确认一键回滚开关演练通过', state: 'todo' },
+                  ],
+                },
+                {
+                  kind: 'progress',
+                  title: '发布就绪度',
+                  items: [
+                    { label: '单测与集成测试通过率', value: 100, unit: '%', tone: 'ok' },
+                    { label: '灰度实例预热进度', value: 65, unit: '%', tone: 'accent' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
   cases_repro: {
     title: '样本空间直观穷举（固定第一人选 A、B）',
     subtitle: '对称性：无论第一人选哪 2 件，第二人从 4 件中任选 2 件都有 C(4,2) = 6 种等可能结果',
@@ -1797,7 +1743,7 @@ if (isStandalonePreview) {
   caps = { updateModelContext: {}, message: {} };
   setPayload(DEMO_FIXTURES[demo] || DEMO_FIXTURES.lab);
 } else {
-  app = new App({ name: 'AgyArtifacts', version: '0.7.0' }, {}, { autoResize: false });
+  app = new App({ name: 'AgyArtifacts', version: '0.8.0' }, {}, { autoResize: false });
 
   app.ontoolinputpartial = (params) => {
     const args = params && params.arguments;

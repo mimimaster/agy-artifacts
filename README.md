@@ -1,17 +1,17 @@
 # agy_artifacts
 
-> Proactive adaptive interactive visual artifacts plugin for **Google Antigravity** — 8 zero-`eval` inline MCP App engines + `<agent-embed>` & side-pane HTML reports + a one-click zero-injection sidecar control panel.
+> Adaptive **Intelligent UI** & interactive visual artifacts plugin for **Google Antigravity** — a composable zero-`eval` UI component catalog (`board` with 13 primitives) + 7 specialized interactive engines (`lab`, `viz`, `xray`, `quiz`, `chart`, `flow`, `cheatsheet`) + `<agent-embed>` & side-pane HTML reports + a one-click zero-injection sidecar control panel.
 
-为 **Antigravity** 打造的主动自适应交互式可视化插件：内置 **8 套零 `eval` 内联交互引擎**（通过 `show_artifacts` MCP App 渲染）、**主动视觉优先路由**（解题/概率组合/讲原理/对比数据自动配图，代码块与纯文字编辑留在原生），以及右侧栏一键启停与 Artifact 预览控制台。
+为 **Antigravity** 打造的自适应 **Intelligent UI** 与交互式可视化插件：吸收 `piwin` 决策提示词与组件套件（Component / Diagram / Report Kit）及 Intelligent UI 组件目录理念，按**信息形态与阅读效率**主动选择呈现方式——内置可自由组合的 `board` 13 种零 `eval` UI 原语 + 7 套专用交互引擎，以及右侧栏一键零注入控制台。
 
 ---
 
 ## 核心特性
 
-- **主动视觉优先（Proactive Visual-First）**：
-  - **解题 / 讲原理 / 对比数据主动配图**：遇到数学/概率/组合/逻辑错题、机制讲解、公式权衡或数据对比时，无需用户明说“画图”，自动调用 `show_artifacts` 或紧凑 `<agent-embed>` 给出直观图解。
-  - **8 套内置零 `eval` 交互引擎**：模型仅传结构化 JSON（零手写 HTML、零 `eval`/`new Function`），即时渲染样本空间穷举、可调滑块实验台、单步动画、依赖透视图、交互自测卡、定量图表、耗时流水线与命令速查表。
-  - **精准原生护栏**：日常改代码/排错、多行代码块、简单列表与静态 Mermaid 流程图仍保持原生 Markdown，不制造冗余 iframe。
+- **按信息形态主动决策（Information-Shape Routing）**：
+  - 不硬编码学科或题型，按阅读效率自主判断：只要视觉布局、结构对比、条件穷举、时序演进、多角色交接或交互控件比纯文本墙更易扫读和理解，无需用户明说即主动呈现。
+  - **可组合零 `eval` UI 库（`view: "board"` · 13 种原语）**：模型仅传结构化 JSON 即可自由拼装 `stats`、`progress`、`callout`、`kv`、`compare`、`matrix`、`steps`、`checklist`、`timeline`、`lanes`、`cases`、`chart`、`tabs`。
+  - **清晰原生边界**：简短 1–2 段问答、代码编辑与排错、patch/diff、可复制代码块与简单静态 Mermaid 流程图始终保持原生 Markdown。
 - **宿主明暗主题自适应**：自动采样 Antigravity 宿主背景色 sRGB 亮度（`--color-background-primary`），通过 CSS `color-mix()` 动态推导浅色/深色表面层级与高可读数据配色。
 - **自然铺开、拒绝内嵌滚动条**：通过 `ResizeObserver` / `MutationObserver` 同步真实内容高度给宿主 iframe，速查表与自测卡自然铺开不裁切。
 - **开箱零依赖**：`mcp/server.mjs` 与 `sidecars/panel/` 均为纯 Node.js ESM（零 `node_modules` 运行时依赖），`mcp/app.html` 预编译打包，克隆即可直接启用。
@@ -19,11 +19,12 @@
 
 ---
 
-## 内置 8 套 `show_artifacts` 交互视图
+## 内置 `show_artifacts` UI 库与交互引擎
 
-| `view` | 适用场景 | 核心能力 |
+| `view` | 适用信息形态 | 核心能力 |
 | :--- | :--- | :--- |
-| `cases` | 概率/组合/逻辑解题、错题拆解、真值表、规则命中明细 | 顶部基准条件胶囊 + 逐条组合高亮芯片 + `✓ 符合 / ✕ 不符合` 徽标 + 一键筛选（全部/符合/不符合）+ 占比汇总条 |
+| `board` | 任意结构化信息组合（选型、复盘、进度、协作、多视角） | 自由组合 **13 种零 `eval` 原语**：`stats`（指标+趋势）、`progress`、`callout`、`kv`、`compare`（推荐抬升对比卡）、`matrix`（热力状态矩阵）、`steps`、`checklist`（可勾选+实时计数）、`timeline`、`lanes`（多角色泳道+交接箭头）、`cases`、`chart`、`tabs` |
+| `cases` | 独立条件穷举 / 样本空间 / 规则命中拆解 | `board` 中 `cases` 块的快捷入口：基准条件胶囊 + 高亮组合芯片 + `✓ / ✕` 徽标 + 筛选与占比条 |
 | `lab` | 排队论、复利、吞吐拐点等参数推演 | 滑块 + 预设 + 拓扑排序安全表达式求值（零 `eval`）+ 顶部全宽 KPI + 实时 `curve`/`bars`/`dots` 图 + `ask` 追问芯片 |
 | `viz` | 算法、协议、OS、硬件等 15 类技术图示 | 支持 `array`、`stack`、`list`、`tree`、`graph`、`hash`、`window`、`bits`、`grid`、`gantt`、`blocks`、`seek`、`layers`、`topo`、`seq`，支持单步 `◀ ▶` 播放 |
 | `xray` | 正则分组、SQL 子句、语法树/报文依赖 | 自然宽度词元（无省略号截断）+ 真实像素坐标防重叠分层弧线 + 底部全关联可点击跳焦芯片 + 多视角切换 |
@@ -108,8 +109,10 @@ agy-artifacts/
 │   ├── server.mjs                     # 零依赖 Node ESM MCP App 服务端
 │   ├── app.html                       # 预编译单文件 MCP App 前端
 │   └── src/
-│       ├── app-entry.js               # 宿主主题采样、MCP 桥接、7 视图宿主与容错归一化
-│       ├── app.css                    # 自适应明暗编辑风样式表
+│       ├── app-entry.js               # 宿主主题采样、MCP 桥接、视图宿主与容错归一化
+│       ├── app.css                    # 自适应明暗基础样式表
+│       ├── board-view.js              # 可组合 Intelligent UI 13 种原语渲染器
+│       ├── board.css                  # 可组合组件库主题自适应样式表
 │       └── kit/                       # 独立零 eval 渲染内核源码（kit / viz / interact）
 └── scripts/
     ├── build-app.mjs                  # 从源码复现打包 mcp/app.html
