@@ -1,10 +1,10 @@
 {
   "name": "agy-artifacts",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Adaptive interactive visuals plugin for Antigravity: 7 zero-eval inline MCP App engines, <agent-embed> & side-pane HTML reports, and a zero-injection sidecar control panel.",
+  "description": "Proactive adaptive interactive visuals plugin for Antigravity: 8 zero-eval inline MCP App engines, <agent-embed> & side-pane HTML reports, and a zero-injection sidecar control panel.",
   "repository": {
     "type": "git",
     "url": "https://github.com/mimimaster/agy-artifacts.git"

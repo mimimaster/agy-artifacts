@@ -762,4 +762,126 @@ input:focus-visible {
 .sa-cheat-name { font-size: 12.5px; font-weight: 500; }
 .sa-cheat-summary { font-size: 12px; color: var(--sa-muted); }
 
+/* Cases / Sample-Space Breakdown */
+.sa-cases-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--sa-line);
+  background: var(--sa-card);
+  box-shadow: var(--sa-card-shadow);
+}
+.sa-cases-given {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--sa-line);
+}
+.sa-cases-given-l { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; }
+.sa-cases-given-lbl { font-size: 13.5px; font-weight: 600; color: var(--sa-fg); }
+.sa-cases-given-note { font-size: 12px; color: var(--sa-muted); }
+.sa-cases-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sa-cases-group { font-size: 12px; font-weight: 500; color: var(--sa-muted); }
+.sa-cases-list { display: flex; flex-direction: column; gap: 4px; }
+.sa-case-wrap { display: flex; flex-direction: column; gap: 2px; }
+.sa-case-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 6px;
+  border-radius: 8px;
+  transition: background 140ms var(--sa-ease);
+}
+.sa-case-row:hover { background: var(--sa-wash); }
+.sa-case-left { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.sa-cases-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; }
+.sa-case-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-family: var(--sa-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  background: var(--sa-wash);
+  color: var(--sa-fg);
+  border: 1px solid var(--sa-line);
+}
+.sa-case-chip.is-accent {
+  background: color-mix(in srgb, var(--sa-accent) 14%, var(--sa-card));
+  color: var(--sa-accent);
+  border-color: color-mix(in srgb, var(--sa-accent) 26%, transparent);
+}
+.sa-case-chip.is-ok {
+  background: color-mix(in srgb, var(--sa-ok) 14%, var(--sa-card));
+  color: var(--sa-ok);
+  border-color: color-mix(in srgb, var(--sa-ok) 28%, transparent);
+}
+.sa-case-chip.is-warn {
+  background: color-mix(in srgb, var(--sa-warn) 14%, var(--sa-card));
+  color: var(--sa-warn);
+  border-color: color-mix(in srgb, var(--sa-warn) 28%, transparent);
+}
+.sa-case-chip.is-risk {
+  background: color-mix(in srgb, var(--sa-err) 13%, var(--sa-card));
+  color: var(--sa-err);
+  border-color: color-mix(in srgb, var(--sa-err) 26%, transparent);
+}
+.sa-case-chip.is-info {
+  background: color-mix(in srgb, var(--sa-info) 14%, var(--sa-card));
+  color: var(--sa-info);
+  border-color: color-mix(in srgb, var(--sa-info) 26%, transparent);
+}
+.sa-case-label { font-size: 13px; font-weight: 500; color: var(--sa-fg); }
+.sa-case-meta { font-size: 12.5px; color: var(--sa-muted); }
+.sa-case-note { font-size: 12px; color: var(--sa-muted); padding: 0 6px 4px; }
+.sa-case-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+  color: var(--sa-muted);
+}
+.sa-case-res.is-pass { color: var(--sa-ok); }
+.sa-case-res.is-fail { color: var(--sa-err); }
+.sa-case-res.is-warn { color: var(--sa-warn); }
+.sa-cases-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sa-line);
+}
+.sa-cases-sum-wrap { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.sa-cases-sum { font-size: 12.5px; font-weight: 500; color: var(--sa-fg); font-variant-numeric: tabular-nums; }
+.sa-cases-meter {
+  width: 84px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sa-err) 18%, var(--sa-wash));
+  overflow: hidden;
+  flex: none;
+}
+.sa-cases-meter-fill { height: 100%; border-radius: 999px; background: var(--sa-ok); }
+
 .sa-toast { display: inline-block; font-size: 11.5px; color: var(--sa-muted); padding: 3px 9px; border-radius: 999px; background: var(--sa-wash-hover); }

@@ -1,17 +1,17 @@
 # agy_artifacts
 
-> Adaptive interactive visual artifacts plugin for **Google Antigravity** — 7 zero-`eval` inline MCP App engines + `<agent-embed>` & side-pane HTML reports + a one-click zero-injection sidecar control panel.
+> Proactive adaptive interactive visual artifacts plugin for **Google Antigravity** — 8 zero-`eval` inline MCP App engines + `<agent-embed>` & side-pane HTML reports + a one-click zero-injection sidecar control panel.
 
-为 **Antigravity** 打造的自适应交互式可视化插件：内置 7 套零 `eval` 内联交互引擎（通过 `show_artifacts` MCP App 渲染）、三层视觉路由阶梯（原生 Markdown/Mermaid 优先，交互高价值才启 iframe），以及右侧栏一键启停与 Artifact 预览控制台。
+为 **Antigravity** 打造的主动自适应交互式可视化插件：内置 **8 套零 `eval` 内联交互引擎**（通过 `show_artifacts` MCP App 渲染）、**主动视觉优先路由**（解题/概率组合/讲原理/对比数据自动配图，代码块与纯文字编辑留在原生），以及右侧栏一键启停与 Artifact 预览控制台。
 
 ---
 
 ## 核心特性
 
-- **三层视觉阶梯（3-Tier Visual Ladder）**：
-  - **Tier 1 · 原生优先**：普通对比表、长代码、列表、KaTeX 公式、纯静态架构图/流程图坚持使用 Antigravity 原生 Markdown / Mermaid，不滥用 iframe。
-  - **Tier 2 · `show_artifacts` 7 套内置零 `eval` 交互引擎**：模型仅传结构化 JSON（零手写 HTML、零 `eval`/`new Function`），即时渲染可调滑块实验台、单步动画、依赖透视图、交互自测卡、定量图表、耗时流水线与命令速查表。
-  - **Tier 3 · `agy_artifacts` Skill**：超出 7 套引擎的定制 Canvas/SVG 动效（`<agent-embed>`）或长篇多模块独立视觉报告（右侧栏 HTML Artifact）。
+- **主动视觉优先（Proactive Visual-First）**：
+  - **解题 / 讲原理 / 对比数据主动配图**：遇到数学/概率/组合/逻辑错题、机制讲解、公式权衡或数据对比时，无需用户明说“画图”，自动调用 `show_artifacts` 或紧凑 `<agent-embed>` 给出直观图解。
+  - **8 套内置零 `eval` 交互引擎**：模型仅传结构化 JSON（零手写 HTML、零 `eval`/`new Function`），即时渲染样本空间穷举、可调滑块实验台、单步动画、依赖透视图、交互自测卡、定量图表、耗时流水线与命令速查表。
+  - **精准原生护栏**：日常改代码/排错、多行代码块、简单列表与静态 Mermaid 流程图仍保持原生 Markdown，不制造冗余 iframe。
 - **宿主明暗主题自适应**：自动采样 Antigravity 宿主背景色 sRGB 亮度（`--color-background-primary`），通过 CSS `color-mix()` 动态推导浅色/深色表面层级与高可读数据配色。
 - **自然铺开、拒绝内嵌滚动条**：通过 `ResizeObserver` / `MutationObserver` 同步真实内容高度给宿主 iframe，速查表与自测卡自然铺开不裁切。
 - **开箱零依赖**：`mcp/server.mjs` 与 `sidecars/panel/` 均为纯 Node.js ESM（零 `node_modules` 运行时依赖），`mcp/app.html` 预编译打包，克隆即可直接启用。
@@ -19,10 +19,11 @@
 
 ---
 
-## 内置 7 套 `show_artifacts` 交互视图
+## 内置 8 套 `show_artifacts` 交互视图
 
 | `view` | 适用场景 | 核心能力 |
 | :--- | :--- | :--- |
+| `cases` | 概率/组合/逻辑解题、错题拆解、真值表、规则命中明细 | 顶部基准条件胶囊 + 逐条组合高亮芯片 + `✓ 符合 / ✕ 不符合` 徽标 + 一键筛选（全部/符合/不符合）+ 占比汇总条 |
 | `lab` | 排队论、复利、吞吐拐点等参数推演 | 滑块 + 预设 + 拓扑排序安全表达式求值（零 `eval`）+ 顶部全宽 KPI + 实时 `curve`/`bars`/`dots` 图 + `ask` 追问芯片 |
 | `viz` | 算法、协议、OS、硬件等 15 类技术图示 | 支持 `array`、`stack`、`list`、`tree`、`graph`、`hash`、`window`、`bits`、`grid`、`gantt`、`blocks`、`seek`、`layers`、`topo`、`seq`，支持单步 `◀ ▶` 播放 |
 | `xray` | 正则分组、SQL 子句、语法树/报文依赖 | 自然宽度词元（无省略号截断）+ 真实像素坐标防重叠分层弧线 + 底部全关联可点击跳焦芯片 + 多视角切换 |
@@ -51,6 +52,7 @@ git -C ~/.gemini/config/plugins/agy_artifacts pull --ff-only
 
 ### 体验提示词示例
 
+- `在 4 种赠品中随机选 2 个不同赠品，任意两位顾客恰有 1 件品种相同的概率是多少？`
 - `用可调滑块演示 M/M/1 排队模型在利用率超过 80% 后的延迟拐点曲线`
 - `分步播放 OAuth 2.0 Authorization Code + PKCE 的完整交互流程`
 - `用依赖透视图解析 URL 正则 ^(?<proto>https?)://(?<host>[a-z0-9.-]+)(?::(?<port>\d+))?(?<path>/[^\s]*)?$ 各分组之间的关系`

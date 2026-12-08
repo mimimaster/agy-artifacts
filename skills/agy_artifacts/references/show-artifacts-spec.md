@@ -1,6 +1,28 @@
 # `show_artifacts` JSON Field Reference (On-Demand)
 
-All 7 interactive views are rendered inline by the `agy_artifacts_ui` MCP server (`show_artifacts`). Stay in native Markdown/Mermaid for plain comparison tables, multi-line code snippets, bullet lists, and static non-interactive diagrams.
+All 8 interactive views are rendered inline by the `agy_artifacts_ui` MCP server (`show_artifacts`). Pair visuals with concise Markdown/KaTeX takeaways; keep multi-line code blocks and plain static flowcharts (Mermaid) in native Markdown.
+
+## 0. `view: "cases"` — Sample-Space & Case-Enumeration Breakdown Card
+Ideal for math/probability/combinatorics/logic problems, wrong-answer screenshots, truth tables, and rule/filter match breakdowns:
+```json
+{
+  "title": "样本空间直观穷举（固定第一人选 A、B）",
+  "subtitle": "第二人共有 C(4,2) = 6 种等可能选法，其中 4 种恰有 1 件相同",
+  "view": "cases",
+  "spec": {
+    "given": { "label": "第一个人", "chips": [{"text": "A", "tone": "accent"}, {"text": "B", "tone": "accent"}] },
+    "groupLabel": "第二个人的全部选择",
+    "rows": [
+      { "chips": [{"text":"A","tone":"accent"},{"text":"B","tone":"accent"}], "meta": "2 件相同", "status": "fail", "result": "不符合" },
+      { "chips": [{"text":"A","tone":"accent"},{"text":"C"}], "meta": "1 件相同", "status": "pass", "result": "符合" },
+      { "chips": [{"text":"C"},{"text":"D"}], "meta": "0 件相同", "status": "fail", "result": "不符合" }
+    ],
+    "summary": "共 6 种，其中 4 种符合：4 / 6 = 2/3",
+    "ask": { "label": "推广到 n 种", "prompt": "把这道题推广到 n 种赠品选 2 件的通项公式" }
+  }
+}
+```
+(`chips` accepts strings or `{text, tone?: "neutral"|"accent"|"ok"|"warn"|"risk"|"info"}`; filter tabs auto-appear when both `pass` and `fail` rows exist.)
 
 ## 1. `view: "lab"` — Interactive Parameter Lab (Sliders + Live Formula + Plot)
 Zero-`eval` safe arithmetic: `+ - * / ^ ( )`, `min max abs round floor ceil clamp sqrt log exp sin cos tan`, `pi e`. `compute` keys are topologically sorted automatically, so variable order never breaks derived formulas.
