@@ -17,7 +17,7 @@ const SUPPORTED_VERSIONS = new Set([
   '2024-11-05',
 ]);
 const DEFAULT_VERSION = '2025-03-26';
-const VALID_VIEWS = new Set(['board', 'cases', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet']);
+const VALID_VIEWS = new Set(['board', 'cases', 'form', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet']);
 const VALID_VIZ_KINDS = new Set([
   'array', 'stack', 'list', 'tree', 'graph', 'hash', 'window',
   'bits', 'grid', 'gantt', 'blocks', 'seek', 'layers', 'topo', 'seq',
@@ -36,10 +36,11 @@ const SHOW_ARTIFACTS_TOOL = {
     '`steps` (numbered status rail), `checklist` (clickable checklist + live counter), `timeline`, `lanes` (multi-actor swimlane w/ `to` handoffs), ' +
     '`cases` (enumeration/match breakdown w/ filter pills), `chart`, and `tabs` (multi-angle switcher).\n' +
     '- "cases": Shorthand for a standalone `cases` enumeration/condition-matching breakdown card (`spec`: `{given?, groupLabel?, rows, summary?, ask?}`).\n' +
-    '- "lab": Interactive parameter sandbox (sliders + presets + topologically-evaluated `compute` + KPIs + live `curve`/`bars`/`dots` + `ask` chip). Pass `spec`.\n' +
-    '- "viz": Playable step-through animation (`steps` with `◀ ▶` player) or specialized technical diagrams (`array|stack|list|tree|graph|hash|window|bits|grid|gantt|blocks|seek|layers|topo|seq`). Pass `vizKind` + `spec`.\n' +
+    '- "form": Interactive inline intake/requirements form (`spec`: `{sections:[{title?,fields:[{id,label,type:"text|number|textarea|select|radio|checkbox|slider",options?,required?,unit?,placeholder?}]}], submitLabel?, promptPrefix?}`). Submitting sends structured answers DIRECTLY back into the chat via MCP `sendMessage` so you can immediately generate a personalized plan.\n' +
+    '- "lab": Interactive parameter sandbox (sliders + presets + topologically-evaluated `compute` with `if/gt/lt/sin/cos/tan/sqrt/log/exp/clamp` + KPIs + live `curve` with dynamic bounds, zero-axes, `points` & `marks` / `bars` / `dots` + `ask` chip). Pass `spec`.\n' +
+    '- "viz": Playable step-through animation (`steps` with `◀ ▶` player) or specialized technical diagrams (`array|stack|list|tree|graph|hash|window|bits|grid|gantt|blocks|seek|layers|topo|seq`). For `vizKind="topo"`, include node `detail`/`responsibilities`/`tech`/`flows`/`zone`, labeled `links`, and optional `chains` to render a clickable architecture explorer. Pass `vizKind` + `spec`.\n' +
     '- "xray": Clickable token/clause/SQL/regex/packet weighted dependency arc inspector (`spec`: `{tokens, links, selected, note, views, ask}`).\n' +
-    '- "quiz": Compact interactive self-check (`2x2` options + misconception feedback + clickable progressive hints). RENDER ORDER: Antigravity renders `show_artifacts` ABOVE post-tool text and BELOW pre-tool text — always emit any referenced code block in native Markdown BEFORE calling `show_artifacts` (never after), then set `compact: true` (or embed fenced code in `spec.question`).\n' +
+    '- "quiz": Interactive self-check — supports single-question (`spec: {question, options, hints, ask}`) OR multi-question drill set with accuracy & weak-topic diagnosis (`spec: {questions:[{topic, question, options:[{key,label,correct,feedback}], explanation?, hints?}]}`). RENDER ORDER for single-question code quiz: emit any referenced Markdown code block BEFORE calling `show_artifacts`, then set `compact: true`.\n' +
     '- "chart": Quantitative SVG chart (`chart`: `{kind: "bar"|"hbar"|"line"|"donut"|"stack"|"spark", labels, series, unit, refs, marks, center, centerLabel, area, values}`).\n' +
     '- "flow": Multi-stage pipeline stepper with quantitative duration/latency bars (`value`) or `fileUri` source jumps.\n' +
     '- "cheatsheet": Searchable, categorized 1-click-copy command reference (best for 6+ commands).',
@@ -52,7 +53,7 @@ const SHOW_ARTIFACTS_TOOL = {
       compact: { type: 'boolean', description: 'When true, omits the top title header so the interactive kernel sits seamlessly right below Markdown prose/code blocks (recommended for quiz)' },
       view: {
         type: 'string',
-        enum: ['board', 'cases', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet'],
+        enum: ['board', 'cases', 'form', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet'],
         description: 'Interactive UI engine to render',
       },
       vizKind: {
@@ -72,13 +73,14 @@ const SHOW_ARTIFACTS_TOOL = {
           '  * compare: {title?, options:[{name, pick?, badge?, summary?, metrics?:[{label,value}], pros?:[], cons?:[]}]}\n' +
           '  * matrix: {title?, cols:[...], rows:[{label, cells:[str|{text,tone?}]}]}\n' +
           '  * steps: {title?, items:[{title, detail?, state?:"done"|"current"|"blocked"|"todo", badge?}]}\n' +
-          '  * checklist: {title?, items:[str|{label, state?:"done"|"current"|"blocked"|"todo", note?}]}\n' +
+          '  * checklist: {title?, items:[str|{label, group?, priority?:"P0"|"P1"|"P2", state?:"done"|"current"|"blocked"|"todo", note?}]}\n' +
           '  * timeline: {title?, items:[{time?, title, detail?, tone?, badge?}]}\n' +
           '  * lanes: {title?, phases:[...], actors:[{name, cells:[null|str|{text,to?,tone?}|[...]]}]}\n' +
           '  * cases: {given?:{label,chips?:[str|{text,tone?}]}, groupLabel?, rows:[{label?,chips?,meta?,status?:"pass"|"fail"|"warn"|"neutral",result?,note?}], summary?}\n' +
           '  * chart: {title?, chart:{kind,labels,series,...}} | tabs: {tabs:[{label, blocks:[...]}]}\n' +
           '- cases: same fields as the `cases` block above, plus optional `ask`.\n' +
-          '- lab: {presets?:[{label,values}], sliders:[{id,label,min,max,step,value,unit?,digits?}], compute?:{var:expr}, kpis?:[{label,value,unit?,digits?,tone?,note?}], view:{kind:"curve"|"bars"|"dots",...}, ask?:{label,prompt}}.\n' +
+          '- form: {sections:[{title?, note?, fields:[{id, label, type:"text|number|textarea|select|radio|checkbox|slider", options?, required?, unit?, placeholder?, min?, max?, step?}]}], submitLabel?, promptPrefix?} (or flat `fields:[...]`). Submits directly back to chat.\n' +
+          '- lab: {presets?:[{label,values}], sliders:[{id,label,min,max,step,value,unit?,digits?}], compute?:{var:expr (supports if/gt/lt/ge/le/eq/sin/cos/tan/sqrt/log/exp/pow/clamp/pi)}, kpis?:[{label,value?,text?,unit?,digits?,tone?,note?}], view:{kind:"curve"|"bars"|"dots", x?:{min,max,label,unit}, y?:{min,max,unit}, series?:[{expr,label,tone}], points?:[{x,y,label,tone}], marks?:[{x?,y?,label,tone}]}, ask?:{label,prompt}}.\n' +
           '- viz (flat steps:[{...override, note:"..."}]; tones: accent|ok|warn|risk|info|muted; NEVER nest under state:{}, NEVER quote keys):\n' +
           '  * seq: {actors:[{id,label,icon:"laptop|host|server|db|phone|cloud|router"}], msgs:[{from,to,label}], states?:{actorId:[[label,afterMsgCount]]}, steps:[{upto:1,note:"..."},...]}\n' +
           '  * array (use for string/two-pointer/sliding-window): {items:[...], marks:{"0":"accent"}, pointers:{"0":"L","2":"R"}, table?:{head,rows,marks}, steps:[{marks,pointers,table,note}]}\n' +
@@ -87,9 +89,9 @@ const SHOW_ARTIFACTS_TOOL = {
           '  * hash: {buckets:[[keys]], marks} | window (TCP numeric only): {count, size, start, marks} | bits: {fields:[{name,bits,value?,tone?}], width:32}\n' +
           '  * grid: {cols, rows:[{label,cells}], marks, now, upto} | gantt: {segments:[{label,from,to}], upto} | blocks: {total, unit, blocks:[{label,from,to,kind,tone}]}\n' +
           '  * seek: {range:[min,max], path:[...], upto} | layers: {cols, rows:[{label,sub,parts:[{text,from,to,series}]}], upto}\n' +
-          '  * topo: {nodes:[{id,icon,x,y,label,sub}], links:[[a,b]], zones, at, via:[a,b], marks}\n' +
+          '  * topo: {nodes:[{id,icon,x,y,label,sub,zone?,tone?,role?,responsibilities?:[],tech?:[],flows?,metrics?:[{label,value}]}], links:[[a,b,label?,style?]|{from,to,label?,async?}], zones?:[{x,y,w,h,label,tone?}], chains?:[{id,label,nodes:[]}]} (click any node to inspect details!)\n' +
           '- xray: {tokens:[...], links:[[from,to,weight,label?]], selected?, note?, views?, ask?}.\n' +
-          '- quiz: {question, options?:[{key,label,correct?,feedback?}], hints?:[...], ask?} (emit any Markdown code block BEFORE calling show_artifacts, or embed fenced code in `question` — NEVER put referenced code in the post-tool reply below the card).',
+          '- quiz: single-question `{question, options?:[{key,label,correct?,feedback?}], hints?:[...], ask?}` OR multi-question drill `{questions:[{topic, difficulty?, question, options:[{key,label,correct?,feedback?}], explanation?, hints?:[]}]} ` (with auto accuracy & weak-topic diagnosis).',
       },
       categories: {
         type: 'array',
@@ -295,14 +297,15 @@ export function handleJsonRpc(msg) {
         },
         serverInfo: {
           name: 'agy_artifacts_ui',
-          version: '0.8.1',
+          version: '0.9.0',
         },
         instructions:
           'Call `show_artifacts` directly via `call_mcp_tool` to render compact, zero-eval interactive UI inline. ' +
-          'Choose `view`: "board" (composable 13-primitive card: stats, progress, callout, kv, compare, matrix, steps, checklist, timeline, lanes, cases, chart, tabs), ' +
-          '"cases" (standalone condition/combination breakdown), "lab" (sliders + formula + curve/bars/dots), "viz" (15 step-through CS layouts), ' +
-          '"xray" (weighted dependency arcs), "quiz" (compact 2x2 self-check — emit any referenced Markdown code BEFORE calling show_artifacts), ' +
-          '"chart" (6-in-1 SVG charts), "flow", or "cheatsheet". Pair with 2-4 concise synthesis sentences; never repeat the card row-by-row.',
+          'Choose `view`: "board" (13 composable primitives including grouped priority `checklist`, `compare`, `matrix`, `lanes`, multi-series `chart`, `tabs`), ' +
+          '"cases" (condition/combination breakdown), "form" (inline intake form that submits directly back to chat via MCP sendMessage), ' +
+          '"lab" (sliders + formula w/ if/trig/dynamic bounds + curve w/ zero-axes & key points), "viz" (15 CS layouts; `topo` supports clickable module details & service zones), ' +
+          '"xray" (weighted dependency arcs), "quiz" (single-question OR multi-question `questions[]` set with accuracy & weak-topic diagnosis), ' +
+          '"chart" (6-in-1 SVG charts including grouped multi-series `hbar`), "flow", or "cheatsheet". Pair with 2-4 concise synthesis sentences.',
       },
     };
   }
@@ -347,7 +350,7 @@ export function handleJsonRpc(msg) {
         id,
         result: {
           isError: true,
-          content: [{ type: 'text', text: 'view must be one of: board, cases, lab, viz, xray, quiz, chart, flow, cheatsheet.' }],
+          content: [{ type: 'text', text: 'view must be one of: board, cases, form, lab, viz, xray, quiz, chart, flow, cheatsheet.' }],
         },
       };
     }
@@ -400,7 +403,7 @@ export function handleJsonRpc(msg) {
         }
       }
     }
-    if ((args.view === 'board' || args.view === 'cases' || args.view === 'lab' || args.view === 'xray' || args.view === 'quiz') && !args.spec) {
+    if ((args.view === 'board' || args.view === 'cases' || args.view === 'form' || args.view === 'lab' || args.view === 'xray' || args.view === 'quiz') && !args.spec) {
       return {
         jsonrpc: '2.0',
         id,

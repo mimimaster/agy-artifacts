@@ -54,6 +54,7 @@ try {
   const appStyles = [
     readFileSync(path.join(SRC_DIR, 'app.css'), 'utf8'),
     readFileSync(path.join(SRC_DIR, 'board.css'), 'utf8'),
+    readFileSync(path.join(SRC_DIR, 'views-extra.css'), 'utf8'),
   ].join('\n');
   const [kitCssMin, kitJsMin, appCssMin, appJsBundle] = await Promise.all([
     esbuild.transform(rawKitCss, { loader: 'css', minify: true }),

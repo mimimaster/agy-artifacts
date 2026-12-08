@@ -512,19 +512,21 @@ function renderStepsBlock(block) {
 }
 
 // ---------------------------------------------------------------------------
-// 9. checklist — Interactive clickable checklist with live progress counter
+// 9. checklist — Interactive clickable checklist with priority/group & live %
 // ---------------------------------------------------------------------------
 function renderChecklistBlock(block, ctx, stateKey) {
   const rawItems = Array.isArray(block.items) ? block.items : [];
   const items = rawItems
     .map((x) =>
       typeof x === 'string'
-        ? { label: x, state: 'todo', note: '' }
+        ? { label: x, state: 'todo', note: '', group: '', priority: '' }
         : x && typeof x === 'object'
           ? {
               label: String(x.label ?? x.title ?? x.text ?? '').trim(),
               state: normState(x.checked === true ? 'done' : x.state ?? x.status),
               note: typeof x.note === 'string' ? x.note.trim() : typeof x.detail === 'string' ? x.detail.trim() : '',
+              group: typeof x.group === 'string' ? x.group.trim() : typeof x.phase === 'string' ? x.phase.trim() : '',
+              priority: typeof x.priority === 'string' ? x.priority.trim().toUpperCase() : '',
             }
           : null,
     )
@@ -535,49 +537,121 @@ function renderChecklistBlock(block, ctx, stateKey) {
     states = items.map((it) => it.state);
     ctx.state.set(stateKey, states);
   }
+  const filterKey = `${stateKey}:filter`;
+  let activeFilter = ctx.state.get(filterKey) || 'all';
 
+  const hasGroups = items.some((it) => it.group);
   const wrap = el('div', 'sb-block');
+
+  const renderItemRow = (it, idx) => {
+    const st = states[idx];
+    const li = el('li', `sb-check-item is-${st}`);
+    const btn = el('button', 'sb-check-btn');
+    btn.type = 'button';
+    btn.setAttribute('aria-pressed', String(st === 'done'));
+    const box = el('span', 'sb-check-box', st === 'done' ? '✓' : st === 'blocked' ? '✕' : st === 'current' ? '•' : '');
+    const txtWrap = el('span', 'sb-check-txt-wrap');
+    const lblRow = el('span', 'sb-check-lbl-row');
+    if (it.priority) {
+      const pCls = /^P0/i.test(it.priority) ? 'is-p0' : /^P1/i.test(it.priority) ? 'is-p1' : /^P2/i.test(it.priority) ? 'is-p2' : 'is-neutral';
+      lblRow.appendChild(el('span', `sb-prio ${pCls}`, it.priority));
+    }
+    lblRow.appendChild(el('span', 'sb-check-lbl', it.label));
+    txtWrap.appendChild(lblRow);
+    if (it.note) txtWrap.appendChild(el('span', 'sb-check-note', it.note));
+    btn.appendChild(box);
+    btn.appendChild(txtWrap);
+    btn.addEventListener('click', () => {
+      states[idx] = states[idx] === 'done' ? 'todo' : 'done';
+      ctx.state.set(stateKey, states);
+      paint();
+      ctx.onResize();
+    });
+    li.appendChild(btn);
+    return li;
+  };
 
   const paint = () => {
     wrap.innerHTML = '';
     const doneCount = states.filter((s) => s === 'done').length;
     const total = items.length;
-    const pct = total ? (doneCount / total) * 100 : 0;
+    const pct = total ? Math.round((doneCount / total) * 100) : 0;
 
     const topBar = el('div', 'sb-check-hd');
-    topBar.appendChild(el('div', 'sb-sec-title', String(block.title || '检查清单')));
-    topBar.appendChild(el('span', 'sb-check-count', `${doneCount} / ${total}`));
+    topBar.appendChild(el('div', 'sb-sec-title', String(block.title || '任务检查清单')));
+    const right = el('div', 'sb-check-hd-r');
+    right.appendChild(el('span', 'sb-check-pct', `${pct}%`));
+    right.appendChild(el('span', 'sb-check-count', `${doneCount} / ${total}`));
+    if (total >= 4) {
+      const tabs = el('div', 'sa-tabs');
+      for (const d of [
+        { id: 'all', label: '全部' },
+        { id: 'todo', label: `未完成 ${total - doneCount}` },
+        { id: 'done', label: `已完成 ${doneCount}` },
+      ]) {
+        const b = el('button', `sa-tab${activeFilter === d.id ? ' is-active' : ''}`, d.label);
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          activeFilter = d.id;
+          ctx.state.set(filterKey, d.id);
+          paint();
+          ctx.onResize();
+        });
+        tabs.appendChild(b);
+      }
+      right.appendChild(tabs);
+    }
+    topBar.appendChild(right);
     wrap.appendChild(topBar);
 
     const track = el('div', 'sb-prog-track sb-check-bar');
     const fill = el('div', 'sb-prog-fill is-ok');
-    fill.style.width = `${pct.toFixed(1)}%`;
+    fill.style.width = `${pct}%`;
     track.appendChild(fill);
     wrap.appendChild(track);
 
-    const ul = el('ul', 'sb-checklist');
-    items.forEach((it, idx) => {
-      const st = states[idx];
-      const li = el('li', `sb-check-item is-${st}`);
-      const btn = el('button', 'sb-check-btn');
-      btn.type = 'button';
-      btn.setAttribute('aria-pressed', String(st === 'done'));
-      const box = el('span', 'sb-check-box', st === 'done' ? '✓' : st === 'blocked' ? '✕' : st === 'current' ? '•' : '');
-      const txtWrap = el('span', 'sb-check-txt-wrap');
-      txtWrap.appendChild(el('span', 'sb-check-lbl', it.label));
-      if (it.note) txtWrap.appendChild(el('span', 'sb-check-note', it.note));
-      btn.appendChild(box);
-      btn.appendChild(txtWrap);
-      btn.addEventListener('click', () => {
-        states[idx] = states[idx] === 'done' ? 'todo' : 'done';
-        ctx.state.set(stateKey, states);
-        paint();
-        ctx.onResize();
+    const matchFilter = (idx) => {
+      if (activeFilter === 'done') return states[idx] === 'done';
+      if (activeFilter === 'todo') return states[idx] !== 'done';
+      return true;
+    };
+
+    if (hasGroups) {
+      const groups = [];
+      const byName = new Map();
+      items.forEach((it, idx) => {
+        const gName = it.group || '其他任务';
+        let g = byName.get(gName);
+        if (!g) {
+          g = { name: gName, indices: [] };
+          byName.set(gName, g);
+          groups.push(g);
+        }
+        g.indices.push(idx);
       });
-      li.appendChild(btn);
-      ul.appendChild(li);
-    });
-    wrap.appendChild(ul);
+      const gWrap = el('div', 'sb-check-groups');
+      for (const g of groups) {
+        const vis = g.indices.filter(matchFilter);
+        if (!vis.length) continue;
+        const gDone = g.indices.filter((i) => states[i] === 'done').length;
+        const box = el('div', 'sb-check-group');
+        const gHd = el('div', 'sb-check-group-hd');
+        gHd.appendChild(el('span', '', g.name));
+        gHd.appendChild(el('span', 'sb-check-count', `${gDone} / ${g.indices.length}`));
+        box.appendChild(gHd);
+        const ul = el('ul', 'sb-checklist');
+        for (const idx of vis) ul.appendChild(renderItemRow(items[idx], idx));
+        box.appendChild(ul);
+        gWrap.appendChild(box);
+      }
+      wrap.appendChild(gWrap);
+    } else {
+      const ul = el('ul', 'sb-checklist');
+      items.forEach((it, idx) => {
+        if (matchFilter(idx)) ul.appendChild(renderItemRow(it, idx));
+      });
+      wrap.appendChild(ul);
+    }
   };
 
   paint();

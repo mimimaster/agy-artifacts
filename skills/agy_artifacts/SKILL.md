@@ -11,13 +11,13 @@ Produce clean, theme-native, zero-dependency HTML artifacts using Antigravity's 
 
 1. Write a single self-contained `.html` file inside the active conversation's `<Artifact Directory Path>` using `write_file` (never via shell/python scripts, which bypass `ArtifactMetadata`), with:
    - `ArtifactMetadata: { UserFacing: true, RequestFeedback: false, Summary: "..." }`
-2. Choose placement by height and spatial need:
-   - **Inline (`<= 450px` tall, single-column flow)**: embed directly in your reply:
+2. Choose placement by height, spatial need, and explicit user intent:
+   - **Inline (`<= 450px` default; up to `<= 680px` when the user explicitly says "直接在当前对话中..." for a mini-app/prototype)**: embed directly in your reply:
      ```markdown
      <agent-embed src="file:///<Artifact Directory Path>/<slug>.html"></agent-embed>
      ```
      Do **not** add a `height` attribute on `<agent-embed>` (it is ignored).
-   - **Standalone (`> 450px` tall, dense wide tables, full reports, multi-tab dashboards, prototypes)**: do **not** emit `<agent-embed>`; reference the artifact with a clickable `[Title](file:///<Artifact Directory Path>/<slug>.html)` link in your reply.
+   - **Standalone (`> 450px` tall when inline is NOT requested, dense wide tables, full reports, multi-tab dashboards)**: do **not** emit `<agent-embed>`; reference the artifact with a clickable `[Title](file:///<Artifact Directory Path>/<slug>.html)` link in your reply.
 
 ## 2. Host Sandbox & Theme Contract
 
@@ -27,17 +27,20 @@ Produce clean, theme-native, zero-dependency HTML artifacts using Antigravity's 
   ```
   All other external CDNs, fonts, scripts, images, and network fetches are blocked by CSP. Use inline `<svg>`, `<canvas>`, and vanilla JS instead.
 - **Semantic Theme Tokens (Auto Light/Dark)**:
-  Use Antigravity's injected CSS variables — never hardcode dark/light color classes (`bg-slate-900`, `text-white`, `#fff` page backgrounds) and never declare fallback overrides on `:root` or use `--vscode-*`/`--app-*`:
+  Use Antigravity's injected CSS variables — **NEVER** hardcode dark/light color classes or dark hex panel backgrounds (`bg-slate-900`, `text-white`, `#0b0f14`, `#111827`, `#fff`) because light-mode `var(--foreground)` dark text becomes invisible on hardcoded dark containers! Never declare fallback overrides on `:root` or use `--vscode-*`/`--app-*`:
   - Surfaces: `--background`, `--content`, `--card`, `--sidebar`
   - Borders: `--card-border`, `--border`
   - Text: `--foreground`, `--muted-foreground`, `--placeholder`, `--code-foreground`
   - Accents & Status: `--primary`, `--primary-foreground`, `--secondary`, `--secondary-foreground`, `--accent`, `--link`, `--success`, `--warning`, `--error`
   - Chart series: `--chart-1` through `--chart-6`
   - Soft status/accent tints: `color-mix(in srgb, var(--primary) 12%, transparent)` (works for `--success`, `--warning`, `--error`, `--chart-*`).
-- **Live Theme Sync for `<canvas>`**: Read colors via `getComputedStyle(document.documentElement).getPropertyValue('--chart-1').trim()` and redraw on `window.addEventListener('themechange', draw)`.
-- **Inline Sizing Guard (Critical)**:
-  - Inline viewport hard ceiling is `800px`; design tightly for `<= 450px` so nothing clips or spawns nested scrollbars.
-  - **Never** put `h-screen`, `min-h-screen`, `100vh`, or `height: 100%` on an inline root container (the iframe derives its height from content, causing viewport-relative roots to collapse).
+- **Canvas2D & Live Theme Sync Safety (Critical)**:
+  - Canvas2D `ctx.strokeStyle` / `ctx.fillStyle` **CANNOT** parse `var(--...)` or `color-mix(...)` — invalid strings silently draw nothing! Always resolve real colors via `getComputedStyle(document.documentElement).getPropertyValue('--chart-1').trim() || '#2563eb'`, guard `canvas.width > 0 && canvas.height > 0` before drawing, redraw on `window.addEventListener('themechange', draw)`, and prefer crisp inline `<svg>` over `<canvas>` for curves/diagrams whenever possible.
+- **Sizing & Layout Guard (Critical)**:
+  - Inline viewport hard ceiling is `800px`; design tightly for `<= 450px` (or `<= 680px` when user explicitly asks for an inline app) so nothing clips or spawns nested scrollbars. Give inline roots small horizontal breathing room (`px-1`).
+  - **Never** put `h-screen`, `min-h-screen`, `100vh`, or `height: 100%` on ANY artifact root container (inline OR standalone — iframe heights derive from content, causing collapse or infinite height ratcheting!).
+- **Research Budget Guard**:
+  - Before authoring data-heavy HTML artifacts (shopping comparisons, travel itineraries), cap `search_web` calls to **at most 4–6 targeted queries** — do not spiral into dozens of scraping steps. If embedding external product photos, convert them to compact inline WebP `data:image/webp;base64,...` (since external `<img src="https://...">` is blocked by CSP).
 
 ## 3. Visual Craft & Information Design
 

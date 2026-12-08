@@ -15,6 +15,10 @@ function fail(message) {
 const jsFiles = [
   'mcp/server.mjs',
   'mcp/src/board-view.js',
+  'mcp/src/form-view.js',
+  'mcp/src/quiz-set-view.js',
+  'mcp/src/lab-view.js',
+  'mcp/src/topo-view.js',
   'sidecars/panel/main.mjs',
   'sidecars/panel/state-manager.mjs',
   'scripts/build-app.mjs',
@@ -59,9 +63,11 @@ if (!existsSync(appHtmlPath) || statSync(appHtmlPath).size < 10_000) {
 }
 
 // 5. Kernel safety & theme-token purity checks
-const boardCss = readFileSync(path.join(ROOT, 'mcp/src/board.css'), 'utf8');
-if (/#[0-9a-f]{3,8}\b|rgb\(/i.test(boardCss)) {
-  fail('mcp/src/board.css contains hardcoded hex/rgb color instead of theme tokens');
+for (const cssRel of ['mcp/src/board.css', 'mcp/src/views-extra.css']) {
+  const cssContent = readFileSync(path.join(ROOT, cssRel), 'utf8');
+  if (/#[0-9a-f]{3,8}\b|rgb\(/i.test(cssContent)) {
+    fail(`${cssRel} contains hardcoded hex/rgb color instead of theme tokens`);
+  }
 }
 const forbiddenRuntimeRe = /\beval\s*\(|new Function|fetch\s*\(|XMLHttpRequest|\bparent\b|\btop\./;
 for (const sub of ['mcp/src/kit/viz', 'mcp/src/kit/interact']) {

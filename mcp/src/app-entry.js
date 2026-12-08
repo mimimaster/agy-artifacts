@@ -4,6 +4,10 @@ import {
   applyHostStyleVariables,
 } from '@modelcontextprotocol/ext-apps';
 import { renderBoardView, renderCasesBlock } from './board-view.js';
+import { renderFormView } from './form-view.js';
+import { renderQuizSetView } from './quiz-set-view.js';
+import { renderLabView } from './lab-view.js';
+import { isRichTopoSpec, renderInteractiveTopoView } from './topo-view.js';
 
 const PASSTHROUGH_SCHEMA = {
   '~standard': {
@@ -267,7 +271,7 @@ function normalizeData(raw) {
         })
     : [];
 
-  const validViews = ['board', 'cases', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet'];
+  const validViews = ['board', 'cases', 'form', 'lab', 'viz', 'xray', 'quiz', 'chart', 'flow', 'cheatsheet'];
   const view = validViews.includes(raw.view) ? raw.view : raw.chart ? 'chart' : 'flow';
 
   return {
@@ -709,7 +713,7 @@ function normalizeLabSpec(rawSpec) {
   }
   if (spec.view && typeof spec.view === 'object') {
     const v = { ...spec.view };
-    for (const listKey of ['items', 'series', 'marks', 'segments']) {
+    for (const listKey of ['items', 'series', 'marks', 'points', 'segments']) {
       if (Array.isArray(v[listKey])) {
         v[listKey] = v[listKey].map((item) =>
           item && typeof item === 'object' && item.tone
@@ -976,9 +980,25 @@ function makeBoardContext() {
   return {
     state: boardState,
     onResize: () => syncHostSize(false),
+    onCopy: (text, key) => void copyText(text, key),
     onAsk: (label, prompt) => {
       pickedKey = null;
       void quoteToComposer(`board:${Date.now()}`, label, prompt);
+    },
+    onSubmitMessage: async (label, promptText) => {
+      if (isStandalonePreview) {
+        showToast(`预览模式：已模拟提交「${label}」`);
+        return true;
+      }
+      if (!app) return false;
+      try {
+        const res = await app.sendMessage({ role: 'user', content: [{ type: 'text', text: promptText }] });
+        if (res && res.isError) return false;
+        showToast(`已提交「${label}」到当前对话`);
+        return true;
+      } catch {
+        return false;
+      }
     },
     createChart: (chartSpec) => createKitFigure('data-piwin-chart', chartSpec.kind || 'hbar', chartSpec, ''),
   };
@@ -1039,15 +1059,25 @@ function renderBody() {
     bodySlot.appendChild(renderBoardView(payload.spec, makeBoardContext()));
   } else if (view === 'cases' && payload.spec) {
     bodySlot.appendChild(renderCasesBlock(payload.spec, makeBoardContext(), 'cases'));
+  } else if (view === 'form' && payload.spec) {
+    bodySlot.appendChild(renderFormView(payload.spec, makeBoardContext()));
   } else if (view === 'lab' && payload.spec) {
-    bodySlot.appendChild(createKitFigure('data-piwin-lab', '', normalizeLabSpec(payload.spec), ''));
+    bodySlot.appendChild(renderLabView(normalizeLabSpec(payload.spec), makeBoardContext()));
   } else if (view === 'viz' && payload.vizKind && payload.spec) {
     const normalizedViz = normalizeVizSpec(payload.vizKind, payload.spec);
-    bodySlot.appendChild(createKitFigure('data-piwin-viz', normalizedViz.kind, normalizedViz.spec, ''));
+    if (normalizedViz.kind === 'topo' && isRichTopoSpec(normalizedViz.spec)) {
+      bodySlot.appendChild(renderInteractiveTopoView(normalizedViz.spec, makeBoardContext()));
+    } else {
+      bodySlot.appendChild(createKitFigure('data-piwin-viz', normalizedViz.kind, normalizedViz.spec, ''));
+    }
   } else if (view === 'xray' && payload.spec) {
     bodySlot.appendChild(createKitFigure('data-piwin-xray', '', payload.spec, ''));
   } else if (view === 'quiz' && payload.spec) {
-    bodySlot.appendChild(createKitFigure('data-piwin-quiz', '', payload.spec, ''));
+    if (Array.isArray(payload.spec.questions) && payload.spec.questions.length > 0) {
+      bodySlot.appendChild(renderQuizSetView(payload.spec, makeBoardContext()));
+    } else {
+      bodySlot.appendChild(createKitFigure('data-piwin-quiz', '', payload.spec, ''));
+    }
   } else if (view === 'chart' && payload.chart) {
     const kind = payload.chart.kind || 'hbar';
     bodySlot.appendChild(createKitFigure('data-piwin-chart', kind, payload.chart, ''));
