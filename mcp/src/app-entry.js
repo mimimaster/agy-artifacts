@@ -979,7 +979,7 @@ let boardState = new Map();
 function makeBoardContext() {
   return {
     state: boardState,
-    onResize: () => syncHostSize(false),
+    onResize: () => syncHostSize(true),
     onCopy: (text, key) => void copyText(text, key),
     onAsk: (label, prompt) => {
       pickedKey = null;
@@ -1100,44 +1100,74 @@ let lastReportedW = 0;
 let lastReportedH = 0;
 let clampCheckTimer = null;
 let resizeRaf = 0;
+let clampLockUntil = 0;
+
+function applyClampState() {
+  if (isStandalonePreview || !root) return;
+  const actualContentH = Math.ceil(root.getBoundingClientRect().height);
+  const viewH = window.innerHeight;
+  if (!(viewH > 0)) return;
+  const isClamped = document.documentElement.classList.contains('sa-clamped');
+  // Hysteresis band (+8 / -2) prevents subpixel edge toggling; lock suppresses scrollbar-width RO feedback
+  if (!isClamped && actualContentH > viewH + 8) {
+    clampLockUntil = performance.now() + 300;
+    document.documentElement.classList.add('sa-clamped');
+  } else if (isClamped && actualContentH <= viewH - 2) {
+    clampLockUntil = performance.now() + 300;
+    document.documentElement.classList.remove('sa-clamped');
+  }
+}
 
 function syncHostSize(force) {
   if (isStandalonePreview || !app || !root) return;
+  if (!force && performance.now() < clampLockUntil) return;
   if (resizeRaf) cancelAnimationFrame(resizeRaf);
   resizeRaf = requestAnimationFrame(() => {
     resizeRaf = 0;
+    if (!force && performance.now() < clampLockUntil) return;
     // Measure exact rendered content height (+6px safety cushion for box-shadow/subpixels)
-    const contentH = Math.ceil(Math.max(root.getBoundingClientRect().height, root.scrollHeight)) + 6;
+    const rawH = Math.ceil(Math.max(root.getBoundingClientRect().height, root.scrollHeight));
+    const contentH = rawH + 6;
     const width = Math.ceil(window.innerWidth);
     if (contentH <= 6) return;
-    if (force || contentH !== lastReportedH || width !== lastReportedW) {
+
+    const isClamped = document.documentElement.classList.contains('sa-clamped');
+    if (isClamped && window.innerHeight > 0 && rawH <= window.innerHeight - 2) {
+      clampLockUntil = performance.now() + 300;
+      document.documentElement.classList.remove('sa-clamped');
+    }
+
+    const deltaH = Math.abs(contentH - lastReportedH);
+    const deltaW = Math.abs(width - lastReportedW);
+    const shouldReport = force || (isClamped ? deltaH > 24 || deltaW > 24 : deltaH > 1 || deltaW > 1);
+    if (shouldReport) {
       lastReportedW = width;
       lastReportedH = contentH;
-      // Keep overflow hidden while host expands the frame so no transient grey scrollbar flashes
-      document.documentElement.classList.remove('sa-clamped');
       void app.sendSizeChanged({ width, height: contentH });
     }
-    // After host settles, only enable sleek thin scrolling if host genuinely clamped height below content
+    // After host settles, evaluate clamp state with hysteresis (never remove sa-clamped prematurely)
     clearTimeout(clampCheckTimer);
-    clampCheckTimer = setTimeout(() => {
-      const actualContentH = Math.ceil(root.getBoundingClientRect().height);
-      const clamped = window.innerHeight > 0 && actualContentH > window.innerHeight + 6;
-      document.documentElement.classList.toggle('sa-clamped', clamped);
-    }, 180);
+    clampCheckTimer = setTimeout(applyClampState, 220);
   });
 }
 
 function setupNaturalResizeObserver() {
   if (isStandalonePreview || !root) return;
   if (typeof ResizeObserver === 'function') {
-    const ro = new ResizeObserver(() => syncHostSize(false));
+    const ro = new ResizeObserver(() => {
+      if (performance.now() < clampLockUntil) return;
+      syncHostSize(false);
+    });
     ro.observe(root);
   }
   if (typeof MutationObserver === 'function') {
     const mo = new MutationObserver(() => syncHostSize(false));
     mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
   }
-  window.addEventListener('resize', () => syncHostSize(false));
+  window.addEventListener('resize', () => {
+    if (performance.now() < clampLockUntil) return;
+    syncHostSize(false);
+  });
 }
 
 function setPayload(nextRaw) {

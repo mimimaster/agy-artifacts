@@ -851,16 +851,45 @@ function shortTabTitle(block, idx) {
   return DEFAULT_TAB_LABEL[kind] || `${compact.slice(0, 11)}…`;
 }
 
+function estimateBlockHeight(block) {
+  const k = String(block?.kind ?? block?.type ?? '').trim().toLowerCase();
+  if (k === 'compare' || k === 'comparison' || k === 'options') {
+    const opts = Array.isArray(block.options) ? block.options : Array.isArray(block.items) ? block.items : [];
+    if (opts.length >= 4) return 500;
+    let maxItems = 0;
+    for (const o of opts) {
+      const m = Array.isArray(o?.metrics) ? o.metrics.length : 0;
+      const p = Array.isArray(o?.pros) ? o.pros.length : 0;
+      const c = Array.isArray(o?.cons) ? o.cons.length : 0;
+      if (m + p + c > maxItems) maxItems = m + p + c;
+    }
+    return 110 + maxItems * 26;
+  }
+  if (k === 'matrix' || k === 'heatmap' || k === 'table') return 56 + (Array.isArray(block.rows) ? block.rows.length : 3) * 38;
+  if (k === 'lanes' || k === 'swimlane' || k === 'swimlanes') return 64 + (Array.isArray(block.actors) ? block.actors.length : 3) * 76;
+  if (k === 'checklist' || k === 'tasks') return 64 + (Array.isArray(block.items) ? block.items.length : 4) * 36;
+  if (k === 'cases' || k === 'breakdown' || k === 'enumeration') return 96 + (Array.isArray(block.rows) ? block.rows.length : 4) * 42;
+  if (k === 'steps' || k === 'stepper' || k === 'timeline' || k === 'milestones') return 48 + (Array.isArray(block.items) ? block.items.length : 4) * 56;
+  if (k === 'kv' || k === 'meta' || k === 'specs') return 40 + (Array.isArray(block.items) ? block.items.length : 4) * 32;
+  if (k === 'chart') return 260;
+  if (k === 'stats' || k === 'metrics' || k === 'kpi' || k === 'kpis') return 86;
+  if (k === 'callout' || k === 'note' || k === 'banner') return 84;
+  if (k === 'progress' || k === 'bars') return 48 + (Array.isArray(block.items) ? block.items.length : 3) * 36;
+  return 100;
+}
+
 function autoCompactBlocks(blocks) {
   const hasExplicitTabs = blocks.some((b) => b && String(b.kind ?? b.type ?? '').toLowerCase() === 'tabs');
-  if (hasExplicitTabs || blocks.length < 3) return blocks;
+  if (hasExplicitTabs || blocks.length < 2) return blocks;
 
   const heavyIndices = [];
+  let estTotal = 110;
   blocks.forEach((b, idx) => {
     const k = String(b?.kind ?? b?.type ?? '').trim().toLowerCase();
     if (HEAVY_KINDS.has(k)) heavyIndices.push(idx);
+    estTotal += estimateBlockHeight(b);
   });
-  if (heavyIndices.length < 3) return blocks;
+  if (heavyIndices.length < 3 && !(heavyIndices.length >= 2 && estTotal > 720)) return blocks;
 
   // Keep leading stats/progress above the tabs and trailing callout below the tabs,
   // and fold the >= 3 heavy middle sections into crisp interactive pill tabs so inline height stays <= 750px.

@@ -99,26 +99,27 @@ html, body {
   font: 13px/1.5 var(--sa-font);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+}
+html {
   overflow-y: hidden;
 }
+body {
+  overflow-y: visible;
+}
 
-/* Only show a subtle thin scrollbar when the host genuinely clamps height below content */
-html.sa-clamped,
-html.sa-clamped body {
+/* Only show a subtle thin scrollbar on html when the host genuinely clamps height below content */
+html.sa-clamped {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--sa-line-strong) transparent;
 }
-html.sa-clamped::-webkit-scrollbar,
-html.sa-clamped body::-webkit-scrollbar {
+html.sa-clamped::-webkit-scrollbar {
   width: 5px;
 }
-html.sa-clamped::-webkit-scrollbar-track,
-html.sa-clamped body::-webkit-scrollbar-track {
+html.sa-clamped::-webkit-scrollbar-track {
   background: transparent;
 }
-html.sa-clamped::-webkit-scrollbar-thumb,
-html.sa-clamped body::-webkit-scrollbar-thumb {
+html.sa-clamped::-webkit-scrollbar-thumb {
   background: var(--sa-line-strong);
   border-radius: 999px;
 }
