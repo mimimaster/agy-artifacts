@@ -2,6 +2,9 @@
 
 All notable changes to `agy_artifacts` are documented here.
 
+## v0.10.3 (2026-12-09)
+- **Principle-driven proactive routing**: Aligned `rules/AGENTS.md`, `sidecars/panel/state-manager.mjs`, and `mcp/server.mjs` with a clean visual-for-understanding principle for explanatory and analytical answers, introduced the `Code beside a visual` rule (so delivering copyable code no longer suppresses visuals), and clarified `Plan Mode Penetration` for explanatory questions while keeping genuinely brief answers in plain Markdown.
+
 ## v0.10.2 (2026-12-09)
 - **Eliminate premature header-only height race**: Guarded `syncHostSize` against reporting placeholder height before `payload` arrives or before async kit figures (`viz`, `chart`, `lab`, `quiz`, `xray`) stamp their `-ready` attributes, and added a `visibilitychange` re-sync hook so cards never get stuck collapsed to header height.
 

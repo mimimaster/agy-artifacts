@@ -30,7 +30,7 @@ const SHOW_ARTIFACTS_TOOL = {
   title: 'Show Artifacts',
   description:
     'Render compact, theme-adaptive interactive UI inline using zero-eval built-in components (no hand-written HTML). ' +
-    'Use proactively whenever visual layout, structured comparison, enumeration, chronology, diagrams, or interactive controls communicate better than a Markdown wall of text. Supported `view` modes:\n' +
+    'Use proactively for explanatory, analytical, or structured responses whenever visual layout, diagrams, step-through views, comparisons, enumerations, or interactive controls help the reader understand better than a Markdown wall of text (keep full copyable code in Markdown fences beside the visual). Supported `view` modes:\n' +
     '- "board": Composable Intelligent UI surface (`spec: {blocks: [...], ask?}`) combining any mix of 13 built-in blocks: ' +
     '`stats` (KPIs + trend deltas), `progress`, `callout`, `kv`, `compare` (side-by-side cards w/ `pick`), `matrix` (heat-map table), ' +
     '`steps` (numbered status rail), `checklist` (clickable checklist + live counter), `timeline`, `lanes` (multi-actor swimlane w/ `to` handoffs), ' +
@@ -297,7 +297,7 @@ export function handleJsonRpc(msg) {
         },
         serverInfo: {
           name: 'agy_artifacts_ui',
-          version: '0.10.2',
+          version: '0.10.3',
         },
         instructions:
           'Call `show_artifacts` directly via `call_mcp_tool` to render compact, zero-eval interactive UI inline. ' +
