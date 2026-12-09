@@ -119,6 +119,14 @@ npm run sync          # Sync clean runtime files to ~/.gemini/config/plugins/agy
 npm run deploy:local  # Run build + check + sync (auto-refreshes MCP inside Antigravity)
 ```
 
+---
+
+## 友情链接 / Links
+
+[Linux.Do](https://linux.do) — 新的理想型社区
+
+---
+
 ## License
 
 [MIT](./LICENSE) © 2026 mimimaster

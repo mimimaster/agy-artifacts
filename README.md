@@ -161,6 +161,14 @@ agy-artifacts/
     └── sync-local.mjs                 # 纯净同步至本机 ~/.gemini/config/plugins/agy_artifacts
 ```
 
+---
+
+## 友情链接
+
+[Linux.Do](https://linux.do) — 新的理想型社区
+
+---
+
 ## License
 
 [MIT](./LICENSE) © 2026 mimimaster
