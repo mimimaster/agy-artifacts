@@ -297,7 +297,7 @@ export function handleJsonRpc(msg) {
         },
         serverInfo: {
           name: 'agy_artifacts_ui',
-          version: '0.9.0',
+          version: '0.9.1',
         },
         instructions:
           'Call `show_artifacts` directly via `call_mcp_tool` to render compact, zero-eval interactive UI inline. ' +

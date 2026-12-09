@@ -34,10 +34,12 @@ Produce clean, theme-native, zero-dependency HTML artifacts using Antigravity's 
   - Accents & Status: `--primary`, `--primary-foreground`, `--secondary`, `--secondary-foreground`, `--accent`, `--link`, `--success`, `--warning`, `--error`
   - Chart series: `--chart-1` through `--chart-6`
   - Soft status/accent tints: `color-mix(in srgb, var(--primary) 12%, transparent)` (works for `--success`, `--warning`, `--error`, `--chart-*`).
-- **Canvas2D & Live Theme Sync Safety (Critical)**:
+- **Canvas2D, 3D & Live Theme Sync Safety (Critical)**:
   - Canvas2D `ctx.strokeStyle` / `ctx.fillStyle` **CANNOT** parse `var(--...)` or `color-mix(...)` — invalid strings silently draw nothing! Always resolve real colors via `getComputedStyle(document.documentElement).getPropertyValue('--chart-1').trim() || '#2563eb'`, guard `canvas.width > 0 && canvas.height > 0` before drawing, redraw on `window.addEventListener('themechange', draw)`, and prefer crisp inline `<svg>` over `<canvas>` for curves/diagrams whenever possible.
-- **Sizing & Layout Guard (Critical)**:
+  - **Interactive 3D Models (No Blank WebGL)**: For 3D explainers (rotate/zoom/explode/cutaway), prefer a deterministic **Canvas2D 3D projection engine** (3D rotation matrix + depth-sorted painter's-algorithm shaded polygons/cylinders + crisp outlines) over raw hand-written WebGL 1.0 shaders, which frequently produce blank meshes on macOS Metal/ANGLE due to `pow(0.0, y)` returning `NaN`, `UNSIGNED_SHORT` index overflow, or winding bugs. If using WebGL, NEVER pass `0.0` into `pow()` (always clamp `pow(max(x, 1e-4), p)`).
+- **Sizing & Side-Pane Responsive Guard (Critical)**:
   - Inline viewport hard ceiling is `800px`; design tightly for `<= 450px` (or `<= 680px` when user explicitly asks for an inline app) so nothing clips or spawns nested scrollbars. Give inline roots small horizontal breathing room (`px-1`).
+  - Antigravity's standalone side-pane viewer is typically **`600–720px` wide** (not full desktop `1440px`): **ALWAYS** add `flex-wrap` and `min-w-0` to top toolbars, filter bars, and search inputs so controls wrap cleanly instead of overlapping at `640px`.
   - **Never** put `h-screen`, `min-h-screen`, `100vh`, or `height: 100%` on ANY artifact root container (inline OR standalone — iframe heights derive from content, causing collapse or infinite height ratcheting!).
 - **Research Budget Guard**:
   - Before authoring data-heavy HTML artifacts (shopping comparisons, travel itineraries), cap `search_web` calls to **at most 4–6 targeted queries** — do not spiral into dozens of scraping steps. If embedding external product photos, convert them to compact inline WebP `data:image/webp;base64,...` (since external `<img src="https://...">` is blocked by CSP).
