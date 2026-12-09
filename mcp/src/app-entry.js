@@ -1803,7 +1803,7 @@ if (isStandalonePreview) {
   caps = { updateModelContext: {}, message: {} };
   setPayload(DEMO_FIXTURES[demo] || DEMO_FIXTURES.lab);
 } else {
-  app = new App({ name: 'AgyArtifacts', version: '0.8.1' }, {}, { autoResize: false });
+  app = new App({ name: 'AgyArtifacts', version: '0.10.1' }, {}, { autoResize: false });
 
   app.ontoolinputpartial = (params) => {
     const args = params && params.arguments;

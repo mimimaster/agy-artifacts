@@ -46,6 +46,23 @@ if (pluginJson.logo && !existsSync(path.join(ROOT, pluginJson.logo))) {
 }
 JSON.parse(readFileSync(path.join(ROOT, 'mcp_config.json'), 'utf8'));
 
+// 2b. Version parity across manifests, server, sidecar, and app-entry
+const rootPkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const sidecarPkg = JSON.parse(readFileSync(path.join(ROOT, 'sidecars/panel/package.json'), 'utf8'));
+const serverSrc = readFileSync(path.join(ROOT, 'mcp/server.mjs'), 'utf8');
+const appEntrySrc = readFileSync(path.join(ROOT, 'mcp/src/app-entry.js'), 'utf8');
+const serverVerMatch = serverSrc.match(/serverInfo:\s*\{\s*name:\s*['"][^'"]+['"],\s*version:\s*['"]([^'"]+)['"]/);
+const appEntryVerMatch = appEntrySrc.match(/new App\(\{\s*name:\s*'AgyArtifacts',\s*version:\s*'([^']+)'/);
+const expectedVer = rootPkg.version;
+for (const [label, ver] of [
+  ['plugin.json', pluginJson.version],
+  ['sidecars/panel/package.json', sidecarPkg.version],
+  ['mcp/server.mjs', serverVerMatch?.[1]],
+  ['mcp/src/app-entry.js', appEntryVerMatch?.[1]],
+]) {
+  if (ver !== expectedVer) fail(`Version mismatch in ${label}: expected ${expectedVer}, got ${ver}`);
+}
+
 // 3. rules/AGENTS.md parity with sidecars/panel/state-manager.mjs
 const agentsMd = readFileSync(path.join(ROOT, 'rules/AGENTS.md'), 'utf8').trim();
 const stateManager = readFileSync(path.join(ROOT, 'sidecars/panel/state-manager.mjs'), 'utf8');

@@ -11,15 +11,39 @@ Combine any sequence of blocks in `spec: { blocks: [...], ask?: { label, prompt 
 - `compare`: `{ kind: "compare", title?, options: [{ name, pick?: true, badge?, summary?, metrics?: [{ label, value }], pros?: [...], cons?: [...] }] }`
 - `matrix`: `{ kind: "matrix", title?, rowHeader?, cols: [...], rows: [{ label, cells: [str | { text, tone?: "ok"|"warn"|"risk"|"info"|"accent" }] }] }`
 - `steps`: `{ kind: "steps", title?, items: [{ title, detail?, state?: "done"|"current"|"blocked"|"todo", badge? }] }`
-- `checklist`: `{ kind: "checklist", title?, items: [str | { label, state?: "done"|"current"|"blocked"|"todo", note? }] }` (interactive clickable checkboxes + live completion counter)
+- `checklist`: `{ kind: "checklist", title?, items: [str | { label, group?, priority?: "P0"|"P1"|"P2", state?: "done"|"current"|"blocked"|"todo", note? }] }` (interactive clickable checkboxes, optional stage grouping, priority badges, filter pills & live completion counter)
 - `timeline`: `{ kind: "timeline", title?, items: [{ time?, title, detail?, tone?, badge? }] }`
 - `lanes`: `{ kind: "lanes", title?, actorHeader?, phases: [...], actors: [{ name, cells: [null | str | { text, to?, tone? } | [...]] }] }`
 - `cases` (also available directly as top-level `view: "cases"`): `{ kind: "cases", given?: { label, chips?: [str | { text, tone? }] }, groupLabel?, rows: [{ label?, chips?, meta?, status?: "pass"|"fail"|"warn"|"neutral", result?, note? }], summary? }`
 - `chart`: `{ kind: "chart", title?, chart: { kind, labels, series, ... } }`
-- `tabs`: `{ kind: "tabs", tabs: [{ label, blocks: [...] }] }` (multi-angle single-card switcher)
+- `tabs`: `{ kind: "tabs", tabs: [{ label, blocks: [...] }] }` (multi-angle single-card switcher; tall multi-block boards automatically fold heavy sections into segmented tabs to stay unfolded inline)
+
+## 0b. `view: "form"` — Interactive Chat Intake Form
+Collect structured requirements in one inline form instead of multi-turn Q&A. Submitting sends formatted answers directly back into the chat via MCP `sendMessage`:
+```json
+{
+  "title": "需求信息采集表",
+  "view": "form",
+  "spec": {
+    "sections": [
+      {
+        "title": "基础条件",
+        "fields": [
+          { "id": "goal", "label": "核心目标", "type": "radio", "options": ["方案 A", "方案 B"], "required": true },
+          { "id": "budget", "label": "预算", "type": "slider", "min": 10, "max": 200, "step": 10, "value": 50, "unit": "k" },
+          { "id": "stack", "label": "技术栈偏好", "type": "checkbox", "options": ["Go", "Rust", "Java"] }
+        ]
+      }
+    ],
+    "submitLabel": "提交并生成方案",
+    "promptPrefix": "根据以下表单信息生成个性化方案："
+  }
+}
+```
+Supported field `type` values: `"text" | "number" | "textarea" | "select" | "radio" | "checkbox" | "slider"`.
 
 ## 1. `view: "lab"` — Interactive Parameter Lab (Sliders + Live Formula + Plot)
-Zero-`eval` safe arithmetic: `+ - * / ^ ( )`, `min max abs round floor ceil clamp sqrt log exp sin cos tan`, `pi e`. `compute` keys are topologically sorted automatically, so variable order never breaks derived formulas.
+Zero-`eval` safe arithmetic: `+ - * / ^ ( )`, `if gt lt min max abs round floor ceil clamp sqrt log exp sin cos tan`, `pi e`. `compute` keys are topologically sorted automatically, and `curve` plots support dynamic bounds, zero-axes, `points: [{ x, y, label, tone }]`, and `marks`.
 ```json
 {
   "title": "M/M/1 排队延迟拐点",
@@ -62,18 +86,19 @@ Pass top-level `vizKind` + `spec`. Add **flat** `steps: [{...partialOverride, "n
 - `blocks`: `{total, unit, blocks:[{label,from,to,kind:"free"|"fixed",tone}]}`
 - `seek`: `{range:[min,max], path:[..], upto}`
 - `layers`: `{cols:[weights], rows:[{label,sub,parts:[{text,from,to,series:1}]}], upto}`
-- `topo`: `{nodes:[{id,icon,x,y,label,sub}], links:[[a,b,"wireless"?]], zones:[{x,y,w,h,label}], at, via:[a,b], marks:{id:tone}}` (icons: `host laptop phone server db hub switch router firewall ap cloud`)
+- `topo`: `{nodes:[{id,icon,x,y,label,sub,zone?,role?,responsibilities?:[..],tech?:[..],flows?:[..]}], links:[[a,b,"label?","async"|"wireless"?]], zones:[{x,y,w,h,label,tone?}], chains?:[{label,nodes:[..],links?:[[a,b]]}], at, via:[a,b], marks:{id:tone}}` (when nodes include `role`/`responsibilities`/`tech`/`flows` or `chains`, renders a clickable architecture explorer with chain tabs and a bottom detail panel; icons: `host laptop phone server db hub switch router firewall ap cloud`)
 - `seq`: `{actors:[{id,label,icon}], msgs:[{from,to,label}], states:{actorId:[[label,afterMsgCount]]}, steps:[{upto:1, note:"..."}, {upto:2, note:"..."}]}` (`upto` is 1-based message count; omit top-level `upto` or advance `upto` 1..N in `steps`).
 
 ## 3. `view: "xray"` — Clickable Dependency Arc Inspector
 `spec`: `{tokens:[..], links:[[fromIdx,toIdx,weight,"label?"]], selected:0, note:"...", views?:[{label,tokens,links,selected,note}], ask?:{label,prompt}}` (`{token}` / `{view}` interpolated in `ask.prompt`).
 
-## 4. `view: "quiz"` — Compact Interactive Answer Pad
-**CRITICAL RENDER ORDER**: Antigravity renders `show_artifacts` cards **above** your post-tool reply and **below** assistant text emitted **before** the tool call. Therefore, ALWAYS emit any code block or question setup in normal Markdown prose in your assistant message **BEFORE** calling `show_artifacts` (in the same turn — NEVER in the post-tool reply!), then call `show_artifacts` with `compact: true` so the compact interactive answer pad renders directly underneath the code. If you did not emit the code before the tool call, include the fenced code block inside `spec.question` rather than pointing upward at missing code:
-`{ "view": "quiz", "compact": true, "spec": { "question": "选择上方代码的最终输出顺序：", "options": [{"key":"A","label":"...","correct":true,"feedback":"..."}], "hints": ["hint 1","hint 2"], "ask": {"label":"...","prompt":"..."} } }` (`{choice}` / `{choiceLabel}` interpolated).
+## 4. `view: "quiz"` — Single Self-Check or Multi-Question Drill Set
+- **Single-question code quiz (`compact: true`)**: Antigravity renders `show_artifacts` cards **above** your post-tool reply and **below** assistant text emitted **before** the tool call. ALWAYS emit any referenced Markdown code block **BEFORE** calling `show_artifacts`, then pass `compact: true`:
+  `{ "view": "quiz", "compact": true, "spec": { "question": "选择上方代码的最终输出顺序：", "options": [{"key":"A","label":"...","correct":true,"feedback":"..."}], "hints": ["hint 1","hint 2"], "ask": {"label":"...","prompt":"..."} } }` (`{choice}` / `{choiceLabel}` interpolated).
+- **Multi-question drill set (5–15 questions)**: Pass `spec: { questions: [{ topic, difficulty?, question, options: [{ key, label, correct, feedback }], explanation?, hints?: [...] }] }` to render question number navigation, instant grading, accuracy statistics, and weak-topic diagnosis.
 
 ## 5. `view: "chart"` — 6-in-1 Quantitative SVG Charts
-`chart`: `{kind:"bar"|"hbar"|"line"|"donut"|"stack"|"spark", labels:[..], series:[{name,values,tone?}], tones?:[..], unit:"ms", min?, max?, height?, values?:true, area?:true, center?:"200K", centerLabel?:"预算", refs?:[{y,from?,to?,label}], marks?:[{at,label,tone}]}`.
+`chart`: `{kind:"bar"|"hbar"|"line"|"donut"|"stack"|"spark", labels:[..], series:[{name,values,tone?}], tones?:[..], unit:"ms", min?, max?, height?, values?:true, area?:true, center?:"200K", centerLabel?:"预算", refs?:[{y,from?,to?,label}], marks?:[{at,label,tone}]}` (`hbar` supports grouped multi-series bars with automatic legend).
 
 ## 6. `view: "flow"` & `view: "cheatsheet"`
 - `flow` (only when stages carry quantitative duration/latency bars or `fileUri` jumps; use Mermaid for plain static steps): `items: [{name, value?, unit?, badge?, tone?, summary, detail?, metrics?:[{label,value}], fileUri?}]`.
