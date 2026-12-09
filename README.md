@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.10.1-2563eb?style=flat-square" alt="version v0.10.1" />
+  <img src="https://img.shields.io/badge/version-v0.10.2-2563eb?style=flat-square" alt="version v0.10.2" />
   <img src="https://img.shields.io/badge/license-MIT-059669?style=flat-square" alt="MIT License" />
   <img src="https://img.shields.io/badge/node-%3E%3D20-334155?style=flat-square" alt="Node >= 20" />
   <img src="https://img.shields.io/badge/protocol-MCP%20Apps%20(SEP--1865)-7c3aed?style=flat-square" alt="MCP Apps SEP-1865" />

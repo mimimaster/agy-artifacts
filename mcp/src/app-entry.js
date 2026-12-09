@@ -1101,6 +1101,18 @@ let lastReportedH = 0;
 let clampCheckTimer = null;
 let resizeRaf = 0;
 let clampLockUntil = 0;
+let pendingKitRetries = 0;
+
+const PENDING_KIT_SELECTOR =
+  'figure[data-piwin-viz]:not([data-piwin-viz-ready]), ' +
+  'figure[data-piwin-chart]:not([data-piwin-chart-ready]), ' +
+  'figure[data-piwin-lab]:not([data-piwin-interact-ready]), ' +
+  'figure[data-piwin-quiz]:not([data-piwin-interact-ready]), ' +
+  'figure[data-piwin-xray]:not([data-piwin-interact-ready])';
+
+function hasPendingKitHydration() {
+  return Boolean(bodySlot && bodySlot.querySelector(PENDING_KIT_SELECTOR));
+}
 
 function applyClampState() {
   if (isStandalonePreview || !root) return;
@@ -1119,12 +1131,19 @@ function applyClampState() {
 }
 
 function syncHostSize(force) {
-  if (isStandalonePreview || !app || !root) return;
+  if (isStandalonePreview || !app || !root || !payload) return;
   if (!force && performance.now() < clampLockUntil) return;
   if (resizeRaf) cancelAnimationFrame(resizeRaf);
   resizeRaf = requestAnimationFrame(() => {
     resizeRaf = 0;
     if (!force && performance.now() < clampLockUntil) return;
+    // Wait for async kit hydration (viz/chart/xray/quiz) so we never report a bogus header-only height
+    if (hasPendingKitHydration() && pendingKitRetries < 24) {
+      pendingKitRetries += 1;
+      syncHostSize(true);
+      return;
+    }
+    pendingKitRetries = 0;
     // Measure exact rendered content height (+6px safety cushion for box-shadow/subpixels)
     const rawH = Math.ceil(Math.max(root.getBoundingClientRect().height, root.scrollHeight));
     const contentH = rawH + 6;
@@ -1162,11 +1181,22 @@ function setupNaturalResizeObserver() {
   }
   if (typeof MutationObserver === 'function') {
     const mo = new MutationObserver(() => syncHostSize(false));
-    mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+    mo.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: [
+        'hidden', 'class', 'style',
+        'data-piwin-viz-ready', 'data-piwin-chart-ready', 'data-piwin-interact-ready',
+      ],
+    });
   }
   window.addEventListener('resize', () => {
     if (performance.now() < clampLockUntil) return;
     syncHostSize(false);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncHostSize(false);
   });
 }
 
@@ -1803,7 +1833,7 @@ if (isStandalonePreview) {
   caps = { updateModelContext: {}, message: {} };
   setPayload(DEMO_FIXTURES[demo] || DEMO_FIXTURES.lab);
 } else {
-  app = new App({ name: 'AgyArtifacts', version: '0.10.1' }, {}, { autoResize: false });
+  app = new App({ name: 'AgyArtifacts', version: '0.10.2' }, {}, { autoResize: false });
 
   app.ontoolinputpartial = (params) => {
     const args = params && params.arguments;

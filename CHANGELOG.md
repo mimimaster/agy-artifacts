@@ -2,6 +2,9 @@
 
 All notable changes to `agy_artifacts` are documented here.
 
+## v0.10.2 (2026-12-09)
+- **Eliminate premature header-only height race**: Guarded `syncHostSize` against reporting placeholder height before `payload` arrives or before async kit figures (`viz`, `chart`, `lab`, `quiz`, `xray`) stamp their `-ready` attributes, and added a `visibilitychange` re-sync hook so cards never get stuck collapsed to header height.
+
 ## v0.10.1 (2026-12-09)
 - **Zero-jitter inline sizing**: Eliminated the `sa-clamped` ↔ `ResizeObserver` scrollbar oscillation loop with a `+8px / -2px` hysteresis band, `300ms` toggle lock, and single `html` scroll container.
 - **Auto-compacting tall boards**: Extended `autoCompactBlocks` with chat-column height estimation so multi-block boards (e.g. 4-option `compare` + `matrix`) automatically fold into clean segmented tabs and stay unfolded inline.
