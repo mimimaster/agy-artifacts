@@ -203,18 +203,20 @@ export function renderCasesBlock(spec, ctx, stateKey = 'cases') {
         for (const ch of row.chips) chips.appendChild(el('span', `sa-case-chip is-${ch.tone}`, ch.text));
         left.appendChild(chips);
       }
-      if (row.label) left.appendChild(el('span', 'sa-case-label', row.label));
-      if (row.meta) left.appendChild(el('span', 'sa-case-meta', row.meta));
+      if (row.label || row.meta || row.note) {
+        const body = el('div', 'sa-case-body');
+        if (row.label || row.meta) {
+          const main = el('div', 'sa-case-main');
+          if (row.label) main.appendChild(el('span', 'sa-case-label', row.label));
+          if (row.meta) main.appendChild(el('span', 'sa-case-meta', row.meta));
+          body.appendChild(main);
+        }
+        if (row.note) body.appendChild(el('div', 'sa-case-note', row.note));
+        left.appendChild(body);
+      }
       rEl.appendChild(left);
       if (row.status !== 'neutral' || row.result) rEl.appendChild(makeStatusIcon(row.status, row.result));
-      if (row.note) {
-        const wrap = el('div', 'sa-case-wrap');
-        wrap.appendChild(rEl);
-        wrap.appendChild(el('div', 'sa-case-note', row.note));
-        list.appendChild(wrap);
-      } else {
-        list.appendChild(rEl);
-      }
+      list.appendChild(rEl);
     }
     card.appendChild(list);
 
