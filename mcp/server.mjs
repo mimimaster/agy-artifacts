@@ -89,7 +89,7 @@ const SHOW_ARTIFACTS_TOOL = {
           '  * hash: {buckets:[[keys]], marks} | window (TCP numeric only): {count, size, start, marks} | bits: {fields:[{name,bits,value?,tone?}], width:32}\n' +
           '  * grid: {cols, rows:[{label,cells}], marks, now, upto} | gantt: {segments:[{label,from,to}], upto} | blocks: {total, unit, blocks:[{label,from,to,kind,tone}]}\n' +
           '  * seek: {range:[min,max], path:[...], upto} | layers: {cols, rows:[{label,sub,parts:[{text,from,to,series}]}], upto}\n' +
-          '  * topo: {nodes:[{id,icon,x,y,label,sub,zone?,tone?,role?,responsibilities?:[],tech?:[],flows?,metrics?:[{label,value}]}], links:[[a,b,label?,style?]|{from,to,label?,async?}], zones?:[{x,y,w,h,label,tone?}], chains?:[{id,label,nodes:[]}]} (click any node to inspect details!)\n' +
+          '  * topo: {nodes:[{id,icon,x,y,label,sub,zone?,tone?,role?,responsibilities?:[],tech?:[],flows?,metrics?:[{label,value}]}], links:[[a,b,label?,style?]|{from,to,label?,async?}], zones?:[{x,y,w,h,label,tone?}], chains?:[{id,label,nodes:[]}]} (pixel coordinates recommended: horizontal gap >= 210, vertical gap >= 110; auto-spreads tight coords; click any node to inspect details!)\n' +
           '- xray: {tokens:[...], links:[[from,to,weight,label?]], selected?, note?, views?, ask?}.\n' +
           '- quiz: single-question `{question, options?:[{key,label,correct?,feedback?}], hints?:[...], ask?}` OR multi-question drill `{questions:[{topic, difficulty?, question, options:[{key,label,correct?,feedback?}], explanation?, hints?:[]}]} ` (with auto accuracy & weak-topic diagnosis).',
       },
@@ -297,7 +297,7 @@ export function handleJsonRpc(msg) {
         },
         serverInfo: {
           name: 'agy_artifacts_ui',
-          version: '0.10.3',
+          version: '0.10.4',
         },
         instructions:
           'Call `show_artifacts` directly via `call_mcp_tool` to render compact, zero-eval interactive UI inline. ' +

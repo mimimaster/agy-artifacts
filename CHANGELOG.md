@@ -2,6 +2,11 @@
 
 All notable changes to `agy_artifacts` are documented here.
 
+## v0.10.4 (2026-12-14)
+- **Interactive `topo` auto-spread & text overflow fix**: Implemented anisotropic coordinate scaling + AABB collision separation and automatic service-zone wrapping in `mcp/src/topo-view.js` so tight/0–100 coordinates never stack on top of each other; added CJK-aware adaptive node card widths with width-based truncation and SVG `<clipPath>` guards, plus pixel-spacing guidance in `mcp/server.mjs`.
+- **Resilient `board` block inference**: Added `inferBlockKind()` structural duck-typing fallback in `mcp/src/board-view.js` so tab/board blocks missing an explicit `kind` (e.g. `lanes`, `steps`, `matrix`, `kv`) render reliably instead of silently dropping to blank tabs.
+- **Matrix row-header overlap fix**: Switched `.sb-matrix` in `mcp/src/board.css` from `table-layout: fixed` + `120px` `nowrap` first column to `table-layout: auto` with wrappable row headers (`min-width: 110px; max-width: 260px; overflow-wrap: anywhere`), eliminating text collisions with the second column.
+
 ## v0.10.3 (2026-12-09)
 - **Principle-driven proactive routing**: Aligned `rules/AGENTS.md`, `sidecars/panel/state-manager.mjs`, and `mcp/server.mjs` with a clean visual-for-understanding principle for explanatory and analytical answers, introduced the `Code beside a visual` rule (so delivering copyable code no longer suppresses visuals), and clarified `Plan Mode Penetration` for explanatory questions while keeping genuinely brief answers in plain Markdown.
 

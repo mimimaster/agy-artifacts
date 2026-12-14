@@ -322,14 +322,15 @@
 /* 6. Matrix (editorial data table with subtle 6% tint & 6px semantic dot) */
 .sb-matrix {
   width: 100%;
-  table-layout: fixed;
+  table-layout: auto;
   border-collapse: collapse;
   border-spacing: 0;
   font-size: 12.5px;
 }
 .sb-matrix .sb-mx-corner,
 .sb-matrix tbody th {
-  width: 120px;
+  min-width: 110px;
+  max-width: 260px;
 }
 .sb-matrix th,
 .sb-matrix td {
@@ -343,15 +344,20 @@
   color: var(--sa-muted);
   font-weight: 500;
   font-size: 11.5px;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.35;
   border-bottom: 1px solid var(--sa-line-strong);
 }
 .sb-matrix tbody th {
   text-align: left;
   color: var(--sa-fg);
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.45;
   padding-left: 2px;
+  padding-right: 14px;
 }
 .sb-matrix tbody tr:last-child th,
 .sb-matrix tbody tr:last-child td {
@@ -361,6 +367,9 @@
   background: transparent;
   color: var(--sa-fg);
   font-weight: 400;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   font-variant-numeric: tabular-nums;
 }
 .sb-matrix td[class*="is-"] {
@@ -617,8 +626,11 @@
 .sb-lane-actor {
   font-weight: 650;
   color: var(--sa-fg);
-  white-space: nowrap;
-  width: 1%;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.4;
+  min-width: 88px;
+  max-width: 160px;
 }
 .sb-lane-cell { min-width: 112px; }
 .sb-lane-step {

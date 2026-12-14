@@ -781,7 +781,15 @@ function renderTabsBlock(block, ctx, stateKey, depth) {
 
     const active = tabs[activeIdx];
     const body = el('div', 'sb-stack');
-    const subBlocks = Array.isArray(active.blocks) ? active.blocks : active.block ? [active.block] : [];
+    const subBlocks = Array.isArray(active.blocks)
+      ? active.blocks
+      : active.block
+        ? [active.block]
+        : Array.isArray(active.sections)
+          ? active.sections
+          : inferBlockKind(active) && inferBlockKind(active) !== 'tabs'
+            ? [active]
+            : [];
     subBlocks.forEach((b, bi) => {
       const node = renderBlock(b, ctx, `${stateKey}.t${activeIdx}.b${bi}`, depth + 1);
       if (node) body.appendChild(node);
@@ -793,9 +801,60 @@ function renderTabsBlock(block, ctx, stateKey, depth) {
   return wrap;
 }
 
+const KNOWN_BLOCK_KINDS = new Set([
+  'stats', 'metrics', 'kpi', 'kpis',
+  'progress', 'bars',
+  'callout', 'note', 'banner',
+  'kv', 'meta', 'specs',
+  'compare', 'comparison', 'options',
+  'matrix', 'heatmap', 'table',
+  'steps', 'stepper',
+  'checklist', 'tasks',
+  'timeline', 'milestones',
+  'lanes', 'swimlane', 'swimlanes',
+  'cases', 'breakdown', 'enumeration',
+  'chart', 'tabs',
+]);
+
+function inferBlockKind(block) {
+  if (!block || typeof block !== 'object') return '';
+  const explicit = String(block.kind ?? block.type ?? '').trim().toLowerCase();
+  if (explicit && KNOWN_BLOCK_KINDS.has(explicit)) return explicit;
+
+  // Structural duck-typing fallback when the model omits or typos `kind`
+  if (Array.isArray(block.tabs) && block.tabs.length) return 'tabs';
+  if (block.chart && typeof block.chart === 'object') return 'chart';
+  if (Array.isArray(block.phases) && (Array.isArray(block.actors) || Array.isArray(block.rows))) return 'lanes';
+  if (Array.isArray(block.cols) && Array.isArray(block.rows)) return 'matrix';
+  if (Array.isArray(block.options) && block.options.length) return 'compare';
+  if (Array.isArray(block.cases)) return 'cases';
+  if (Array.isArray(block.rows) && block.rows.length) {
+    const sample = block.rows.find((r) => r && typeof r === 'object');
+    if (sample && (Array.isArray(sample.cells) || Array.isArray(sample.values))) return 'matrix';
+    if (sample && (Array.isArray(sample.chips) || 'status' in sample || 'match' in sample || 'result' in sample)) return 'cases';
+    return 'matrix';
+  }
+  if (Array.isArray(block.events) && block.events.length) return 'timeline';
+  if (Array.isArray(block.steps) && block.steps.length) return 'steps';
+  if (Array.isArray(block.items) && block.items.length) {
+    const objItems = block.items.filter((x) => x && typeof x === 'object');
+    if (!objItems.length) return 'checklist';
+    if (objItems.some((x) => 'key' in x && 'value' in x)) return 'kv';
+    if (objItems.some((x) => 'pros' in x || 'cons' in x || 'pick' in x || 'recommended' in x)) return 'compare';
+    if (objItems.some((x) => 'time' in x || 'date' in x)) return 'timeline';
+    if (objItems.some((x) => 'checked' in x || 'priority' in x || 'group' in x)) return 'checklist';
+    if (objItems.some((x) => 'max' in x || (typeof x.value === 'number' && !('trend' in x) && !('delta' in x) && 'unit' in x))) return 'progress';
+    if (objItems.some((x) => 'value' in x && !('detail' in x))) return 'stats';
+    if (objItems.some((x) => 'title' in x && ('detail' in x || 'state' in x || 'status' in x || 'summary' in x))) return 'steps';
+    return 'checklist';
+  }
+  if (typeof block.text === 'string' || typeof block.body === 'string' || typeof block.content === 'string') return 'callout';
+  return explicit;
+}
+
 function renderBlock(block, ctx, stateKey, depth = 0) {
   if (!block || typeof block !== 'object') return null;
-  const kind = String(block.kind ?? block.type ?? '').trim().toLowerCase();
+  const kind = inferBlockKind(block);
   if (kind === 'stats' || kind === 'metrics' || kind === 'kpi' || kind === 'kpis') return renderStatsBlock(block);
   if (kind === 'progress' || kind === 'bars') return renderProgressBlock(block);
   if (kind === 'callout' || kind === 'note' || kind === 'banner') return renderCalloutBlock(block);
@@ -843,7 +902,7 @@ const DEFAULT_TAB_LABEL = {
 };
 
 function shortTabTitle(block, idx) {
-  const kind = String(block.kind ?? block.type ?? '').trim().toLowerCase();
+  const kind = inferBlockKind(block);
   const raw = typeof block.title === 'string' ? block.title.trim() : '';
   if (!raw) return DEFAULT_TAB_LABEL[kind] || `视角 ${idx + 1}`;
   const compact = raw.replace(/（[^）]*）|\([^)]*\)/g, '').replace(/^[^·]+·\s*/, '').trim();
@@ -852,7 +911,7 @@ function shortTabTitle(block, idx) {
 }
 
 function estimateBlockHeight(block) {
-  const k = String(block?.kind ?? block?.type ?? '').trim().toLowerCase();
+  const k = inferBlockKind(block);
   if (k === 'compare' || k === 'comparison' || k === 'options') {
     const opts = Array.isArray(block.options) ? block.options : Array.isArray(block.items) ? block.items : [];
     if (opts.length >= 4) return 500;
@@ -879,13 +938,13 @@ function estimateBlockHeight(block) {
 }
 
 function autoCompactBlocks(blocks) {
-  const hasExplicitTabs = blocks.some((b) => b && String(b.kind ?? b.type ?? '').toLowerCase() === 'tabs');
+  const hasExplicitTabs = blocks.some((b) => inferBlockKind(b) === 'tabs');
   if (hasExplicitTabs || blocks.length < 2) return blocks;
 
   const heavyIndices = [];
   let estTotal = 110;
   blocks.forEach((b, idx) => {
-    const k = String(b?.kind ?? b?.type ?? '').trim().toLowerCase();
+    const k = inferBlockKind(b);
     if (HEAVY_KINDS.has(k)) heavyIndices.push(idx);
     estTotal += estimateBlockHeight(b);
   });
@@ -897,7 +956,7 @@ function autoCompactBlocks(blocks) {
   const tailCallouts = [];
   const tabs = [];
   blocks.forEach((b) => {
-    const k = String(b?.kind ?? b?.type ?? '').trim().toLowerCase();
+    const k = inferBlockKind(b);
     if (tabs.length === 0 && (k === 'stats' || k === 'metrics' || k === 'kpi' || k === 'kpis')) {
       out.push(b);
     } else if (k === 'callout' || k === 'note' || k === 'banner') {
@@ -921,7 +980,7 @@ export function renderBoardView(spec, ctx) {
     ? spec.blocks
     : Array.isArray(spec.sections)
       ? spec.sections
-      : spec.kind || spec.type
+      : inferBlockKind(spec)
         ? [spec]
         : [];
 
