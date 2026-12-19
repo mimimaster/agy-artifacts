@@ -5,7 +5,7 @@
 <h1 align="center">agy_artifacts</h1>
 
 <p align="center">
-  <strong>为 Google Antigravity 打造的自适应 Intelligent UI 与 Quiet UI 交互式可视化插件</strong>
+  <strong>AGY的Intelligence UI或者说ARTIFACT具现</strong>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 </p>
 
 ---
-
+其实你正常使用即可，Agent自己会主动调用（提示词），然后agy的内部资源我们是尽量复用的，所以，这些渲染UI说实话，真他妈丑，但也算是图文并茂了，很方便你理解，没法子，agy不让反代嘛，不然就是花点时间搞一组好看点的UI，手里没claude，实在不想搞，况且傻逼Electron吃内存，搞太炫酷，内存又控制不好，他妈的，总有一天，我要用rust重写一切，以下是不同场景的调用情况：
 让 AI 回复从「大段静态 Markdown 文字墙」升级为**按信息形态自动呈现的 Quiet UI 交互卡片**：模型只需传入轻量结构化 JSON，即可在对话流内 1 步渲染 **10 类内置零 `eval` 交互引擎**（可组合看板 `board` × 13 种原语、可回传聊天的交互表单 `form`、公式滑块实验室 `lab`、可点击架构拓扑 `viz/topo`、多题刷题诊断 `quiz`、样本空间穷举 `cases`、依赖弧线透视 `xray`、6 合 1 原生 SVG 图表 `chart`、量化流水线 `flow`、命令速查表 `cheatsheet`），并附带右侧栏零注入启停控制台。
 
 ## 实机效果一览（v0.10 Quiet UI）
