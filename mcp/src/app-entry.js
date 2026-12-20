@@ -479,6 +479,163 @@ function normalizeVizFrame(kind, rawFrame, itemLen) {
     for (const [k, v] of Object.entries(next.pointers)) cleaned[cleanKey(k)] = v;
     next.pointers = cleaned;
   }
+  if (kind === 'layers') {
+    return normalizeLayersFrame(next);
+  }
+  return next;
+}
+
+function gcdInt(a, b) {
+  let x = Math.abs(a | 0);
+  let y = Math.abs(b | 0);
+  while (y) {
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x || 1;
+}
+
+function normalizeLayersFrame(next) {
+  const rawRows = Array.isArray(next.rows)
+    ? next.rows
+    : Array.isArray(next.layers)
+      ? next.layers
+      : Array.isArray(next.tiers)
+        ? next.tiers
+        : Array.isArray(next.levels)
+          ? next.levels
+          : Array.isArray(next.stack)
+            ? next.stack
+            : null;
+  if (!rawRows || rawRows.length === 0) return next;
+
+  const parsed = rawRows
+    .slice(0, 12)
+    .map((row, rowIdx) => {
+      if (typeof row === 'string' || typeof row === 'number') {
+        return {
+          label: `L${rowIdx + 1}`,
+          sub: undefined,
+          rowTone: '',
+          rowSeries: (rowIdx % 6) + 1,
+          parts: [{ text: String(row) }],
+          needsSpan: true,
+        };
+      }
+      if (!row || typeof row !== 'object') return null;
+      const label = String(row.label ?? row.name ?? row.title ?? row.layer ?? row.id ?? '').trim();
+      const rawSub = row.sub ?? row.subtitle ?? row.desc ?? row.description ?? row.detail ?? row.note;
+      let sub = rawSub !== undefined && rawSub !== null && String(rawSub).trim() ? String(rawSub).trim() : undefined;
+      const rowTone = mapVizTone(row.tone ?? row.color);
+      const explicitRowSeries = Number(row.series);
+      const validRowSeries =
+        Number.isFinite(explicitRowSeries) && explicitRowSeries >= 1 && explicitRowSeries <= 6
+          ? Math.round(explicitRowSeries)
+          : undefined;
+
+      const rawParts = Array.isArray(row.parts)
+        ? row.parts
+        : Array.isArray(row.items)
+          ? row.items
+          : Array.isArray(row.components)
+            ? row.components
+            : Array.isArray(row.modules)
+              ? row.modules
+              : Array.isArray(row.nodes)
+                ? row.nodes
+                : Array.isArray(row.blocks)
+                  ? row.blocks
+                  : Array.isArray(row.cells)
+                    ? row.cells
+                    : [];
+
+      let parts = rawParts
+        .slice(0, 12)
+        .map((p) => {
+          if (typeof p === 'string' || typeof p === 'number') {
+            return { text: String(p) };
+          }
+          if (!p || typeof p !== 'object') return null;
+          const text = String(p.text ?? p.label ?? p.name ?? p.title ?? p.value ?? '').trim();
+          const out = { ...p, text };
+          const tone = mapVizTone(p.tone ?? p.color);
+          if (tone) out.tone = tone;
+          else delete out.tone;
+          return out;
+        })
+        .filter(Boolean);
+
+      if (parts.length === 0) {
+        if (sub) {
+          parts = [{ text: sub }];
+          sub = undefined;
+        } else if (label) {
+          parts = [{ text: label }];
+        }
+      }
+
+      const needsSpan = parts.length > 0 && parts.every((p) => p.from === undefined && p.to === undefined);
+      const rowSeries = validRowSeries ?? (needsSpan && !rowTone ? (rowIdx % 6) + 1 : undefined);
+      return { label, sub, rowTone, rowSeries, parts, needsSpan };
+    })
+    .filter(Boolean);
+
+  if (parsed.length === 0) return next;
+
+  let maxExplicitTo = 0;
+  for (const r of parsed) {
+    if (!r.needsSpan) {
+      for (const p of r.parts) {
+        const to = Number(p.to ?? p.from ?? 1);
+        if (Number.isFinite(to)) maxExplicitTo = Math.max(maxExplicitTo, Math.round(to));
+      }
+    }
+  }
+
+  const autoCounts = parsed.filter((r) => r.needsSpan).map((r) => Math.max(1, r.parts.length));
+  let totalCols = Math.max(Array.isArray(next.cols) ? next.cols.length : 0, maxExplicitTo, 1);
+  if (autoCounts.length > 0) {
+    let lcmCols = totalCols;
+    let overflow = false;
+    for (const c of autoCounts) {
+      const nextLcm = (lcmCols / gcdInt(lcmCols, c)) * c;
+      if (nextLcm > 12) {
+        overflow = true;
+        break;
+      }
+      lcmCols = nextLcm;
+    }
+    totalCols = overflow ? Math.min(12, Math.max(totalCols, ...autoCounts)) : lcmCols;
+  }
+
+  next.rows = parsed.map((r) => {
+    const k = r.parts.length;
+    const parts = r.parts.map((p, idx) => {
+      const out = { ...p };
+      if (r.needsSpan) {
+        const from = Math.floor((idx * totalCols) / k) + 1;
+        const to = Math.max(from, Math.floor(((idx + 1) * totalCols) / k));
+        out.from = from;
+        out.to = to;
+      }
+      if (!out.tone && r.rowTone) out.tone = r.rowTone;
+      if (!out.tone && out.series === undefined && r.rowSeries !== undefined) out.series = r.rowSeries;
+      return out;
+    });
+    return {
+      label: r.label,
+      ...(r.sub !== undefined ? { sub: r.sub } : {}),
+      parts,
+    };
+  });
+
+  if (autoCounts.length > 0 && (!Array.isArray(next.cols) || next.cols.length < totalCols)) {
+    const existing = Array.isArray(next.cols) ? next.cols.slice() : [];
+    while (existing.length < totalCols) existing.push(1);
+    next.cols = existing;
+  }
+
   return next;
 }
 
