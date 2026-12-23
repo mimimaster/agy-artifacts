@@ -3,7 +3,7 @@
   "version": "0.10.4",
   "private": true,
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Adaptive Intelligent UI & interactive visual artifacts plugin for Antigravity: composable zero-eval UI library, 7 specialized interactive engines, <agent-embed> & side-pane HTML reports, and a zero-injection sidecar control panel.",
   "repository": {
     "type": "git",
