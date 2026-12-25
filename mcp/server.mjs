@@ -89,7 +89,7 @@ const SHOW_ARTIFACTS_TOOL = {
           '  * hash: {buckets:[[keys]], marks} | window (TCP numeric only): {count, size, start, marks} | bits: {fields:[{name,bits,value?,tone?}], width:32}\n' +
           '  * grid: {cols, rows:[{label,cells}], marks, now, upto} | gantt: {segments:[{label,from,to}], upto} | blocks: {total, unit, blocks:[{label,from,to,kind,tone}]}\n' +
           '  * seek: {range:[min,max], path:[...], upto} | layers: {cols, rows:[{label,sub,parts:[{text,from,to,series}]}], upto}\n' +
-          '  * topo: {nodes:[{id,icon,x,y,label,sub,zone?,tone?,role?,responsibilities?:[],tech?:[],flows?,metrics?:[{label,value}]}], links:[[a,b,label?,style?]|{from,to,label?,async?}], zones?:[{x,y,w,h,label,tone?}], chains?:[{id,label,nodes:[]}]} (pixel coordinates recommended: horizontal gap >= 210, vertical gap >= 110; auto-spreads tight coords; click any node to inspect details!)\n' +
+          '  * topo: {nodes:[{id,icon,x,y,label,sub,zone?,tone?,role?,responsibilities?:[],tech?:[],flows?,metrics?:[{label,value}]}], links:[[a,b,label?,style?]|{from,to,label?,async?}], zones?:[{id?,x?,y?,w?,h?,label,tone?}], chains?:[{id,label,nodes:[]}]} (prefer structured JSON objects; pixel coords: horizontal gap >= 210, vertical gap >= 110; auto-spreads tight coords and auto-wraps zones by id/label; click any node to inspect details!)\n' +
           '- xray: {tokens:[...], links:[[from,to,weight,label?]], selected?, note?, views?, ask?}.\n' +
           '- quiz: single-question `{question, options?:[{key,label,correct?,feedback?}], hints?:[...], ask?}` OR multi-question drill `{questions:[{topic, difficulty?, question, options:[{key,label,correct?,feedback?}], explanation?, hints?:[]}]} ` (with auto accuracy & weak-topic diagnosis).',
       },
@@ -397,6 +397,25 @@ export function handleJsonRpc(msg) {
               content: [{
                 type: 'text',
                 text: 'vizKind="array" requires items:[...] with marks:{"0":"accent"} and pointers:{"0":"L"}.',
+              }],
+            },
+          };
+        }
+      }
+      if (args.vizKind === 'topo') {
+        const hasNodes = Array.isArray(s.nodes) && s.nodes.some((n) => (
+          (typeof n === 'string' && n.trim().length > 0) ||
+          (n && typeof n === 'object' && !Array.isArray(n) && (n.id ?? n.key ?? n.name ?? n.label) != null && String(n.id ?? n.key ?? n.name ?? n.label).trim() !== '')
+        ));
+        if (!hasNodes) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: {
+              isError: true,
+              content: [{
+                type: 'text',
+                text: 'vizKind="topo" requires nodes:[{id,label,sub?,x?,y?,zone?,icon?,role?}] and links:[{from,to,label?,async?}] (optional zones:[{id?,label,tone?}], chains:[{id,label,nodes:[]}]).',
               }],
             },
           };

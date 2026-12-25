@@ -807,3 +807,12 @@
   color: var(--sa-muted);
 }
 .st-m-pill b { color: var(--sa-fg); font-variant-numeric: tabular-nums; }
+.st-empty {
+  padding: 28px 16px;
+  border-radius: var(--sa-r-lg);
+  border: 1px dashed var(--sa-line-strong);
+  background: var(--sa-wash);
+  color: var(--sa-muted);
+  font-size: 12.5px;
+  text-align: center;
+}

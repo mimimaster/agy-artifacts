@@ -80,19 +80,162 @@ function normTone(raw) {
   return '';
 }
 
+const NUM_TOKEN_RE = /^-?\d+(?:\.\d+)?$/;
+const ARROW_LINK_RE = /^\s*(.+?)\s*(-\.->|-->|==>|=>|->|⇢|~>|→|➜|➔|⇒|➡|<->|↔)\s*([^:：|()]+?)(?:\s*(?:[:：|]\s*(.*)|\(([^)]*)\)))?\s*$/;
+const ASYNC_ARROW_RE = /^(?:-\.->|-->|⇢|~>)$/;
+const STYLE_WORD_RE = /^(wireless|async|dashed|dotted)$/i;
+const ID_LABEL_RE = /^([a-zA-Z0-9_-]+)\s*[:：]\s*(.+)$/;
+const CHAIN_SPLIT_RE = /-\.->|-->|==>|=>|->|~>|↔|<->|[\s→➜➔⇒➡⇢,、;/|]+/;
+
+function normNode(raw, marks) {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const parts = trimmed.split('|').map((s) => s.trim());
+    if (!parts.some(Boolean)) return null;
+    let id = '';
+    let label = '';
+    let sub = '';
+    let x = 80;
+    let y = 80;
+    let icon = 'server';
+    let tone = '';
+    let zone = '';
+    let role = '';
+
+    if (parts.length === 1) {
+      const m = parts[0].match(ID_LABEL_RE);
+      if (m) {
+        id = m[1].trim();
+        label = m[2].trim();
+      } else {
+        id = parts[0];
+        label = parts[0];
+      }
+    } else if (parts.length === 2) {
+      id = parts[0];
+      label = parts[1] || parts[0];
+    } else {
+      id = parts[0];
+      label = parts[1] || parts[0];
+      const rest = parts.slice(2);
+      let numIdx = -1;
+      for (let i = 0; i < rest.length - 1; i++) {
+        if (NUM_TOKEN_RE.test(rest[i]) && NUM_TOKEN_RE.test(rest[i + 1])) {
+          numIdx = i;
+          break;
+        }
+      }
+      let extra;
+      if (numIdx >= 0) {
+        x = Number(rest[numIdx]);
+        y = Number(rest[numIdx + 1]);
+        sub = rest.slice(0, numIdx).filter(Boolean).join(' · ');
+        extra = rest.slice(numIdx + 2).filter(Boolean);
+      } else {
+        sub = rest[0] || '';
+        extra = rest.slice(1).filter(Boolean);
+      }
+      for (const tok of extra) {
+        const lower = tok.toLowerCase();
+        const maybeTone = normTone(lower);
+        if (!tone && maybeTone) {
+          tone = maybeTone;
+        } else if (icon === 'server' && Object.prototype.hasOwnProperty.call(VIZ_ICONS, lower)) {
+          icon = lower;
+        } else if (!zone) {
+          zone = tok;
+        } else if (!role) {
+          role = tok;
+        }
+      }
+    }
+    if (!id) return null;
+    if (!tone && marks && marks[id]) tone = normTone(marks[id]);
+    return {
+      id,
+      x: num(x, 80),
+      y: num(y, 80),
+      w: 140,
+      h: 56,
+      icon,
+      label: label || id,
+      sub,
+      zone,
+      tone,
+      role,
+      responsibilities: [],
+      tech: [],
+      flows: '',
+      metrics: [],
+    };
+  }
+  if (Array.isArray(raw)) {
+    const joined = raw.map((v) => (v == null ? '' : String(v).trim())).join('|');
+    return normNode(joined, marks);
+  }
+  if (raw && typeof raw === 'object') {
+    const rawId = raw.id ?? raw.key ?? raw.name ?? raw.label;
+    if (rawId == null || String(rawId).trim() === '') return null;
+    const id = String(rawId).trim();
+    return {
+      id,
+      x: num(raw.x, 80),
+      y: num(raw.y, 80),
+      w: 140,
+      h: 56,
+      icon: String(raw.icon || 'server').toLowerCase(),
+      label: String(raw.label ?? raw.name ?? raw.title ?? id),
+      sub: String(raw.sub ?? raw.subtitle ?? raw.desc ?? ''),
+      zone: String(raw.zone ?? raw.boundary ?? raw.layer ?? raw.group ?? ''),
+      tone: normTone(raw.tone || (marks && marks[id])),
+      role: String(raw.role ?? raw.detail ?? raw.description ?? ''),
+      responsibilities: Array.isArray(raw.responsibilities) ? raw.responsibilities.map(String) : [],
+      tech: Array.isArray(raw.tech) ? raw.tech.map(String) : (typeof raw.tech === 'string' && raw.tech ? [raw.tech] : []),
+      flows: String(raw.flows ?? ''),
+      metrics: Array.isArray(raw.metrics) ? raw.metrics : [],
+    };
+  }
+  return null;
+}
+
 function normLink(raw) {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const m = trimmed.match(ARROW_LINK_RE);
+    if (m) {
+      const from = m[1].trim();
+      const arrow = m[2];
+      const to = m[3].trim();
+      if (!from || !to) return null;
+      const rawLabel = (m[4] ?? m[5] ?? '').trim();
+      const labelIsStyle = STYLE_WORD_RE.test(rawLabel);
+      return {
+        from,
+        to,
+        label: labelIsStyle ? '' : rawLabel,
+        async: ASYNC_ARROW_RE.test(arrow) || labelIsStyle,
+        chain: '',
+      };
+    }
+    if (trimmed.includes('|')) {
+      return normLink(trimmed.split('|').map((s) => s.trim()));
+    }
+    return null;
+  }
   if (Array.isArray(raw)) {
     const a = String(raw[0] ?? '').trim();
     const b = String(raw[1] ?? '').trim();
     if (!a || !b) return null;
     const p2 = raw[2] != null ? String(raw[2]).trim() : '';
     const p3 = raw[3] != null ? String(raw[3]).trim() : '';
-    const isStyle = /^(wireless|async|dashed|dotted)$/i.test(p2);
+    const isStyle = STYLE_WORD_RE.test(p2);
     return {
       from: a,
       to: b,
       label: isStyle ? '' : p2,
-      async: isStyle || /^(wireless|async|dashed|dotted)$/i.test(p3),
+      async: isStyle || STYLE_WORD_RE.test(p3),
       chain: '',
     };
   }
@@ -110,6 +253,104 @@ function normLink(raw) {
     };
   }
   return null;
+}
+
+function normZone(raw) {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const parts = trimmed.split('|').map((s) => s.trim());
+    if (!parts.some(Boolean)) return null;
+    if (parts.length === 1) {
+      const m = parts[0].match(ID_LABEL_RE);
+      if (m) return { id: m[1].trim(), label: m[2].trim(), x: 0, y: 0, w: 0, h: 0, tone: '' };
+      return { id: '', label: parts[0], x: 0, y: 0, w: 0, h: 0, tone: '' };
+    }
+    const id = parts[0];
+    const label = parts[1] || parts[0];
+    let x = 0, y = 0, w = 0, h = 0, tone = '';
+    if (parts.length >= 3) {
+      const rest = parts.slice(2);
+      let numIdx = -1;
+      for (let i = 0; i <= rest.length - 4; i++) {
+        if (NUM_TOKEN_RE.test(rest[i]) && NUM_TOKEN_RE.test(rest[i + 1]) && NUM_TOKEN_RE.test(rest[i + 2]) && NUM_TOKEN_RE.test(rest[i + 3])) {
+          numIdx = i;
+          break;
+        }
+      }
+      let extra = rest;
+      if (numIdx >= 0) {
+        x = Number(rest[numIdx]);
+        y = Number(rest[numIdx + 1]);
+        w = Math.max(0, Number(rest[numIdx + 2]));
+        h = Math.max(0, Number(rest[numIdx + 3]));
+        extra = [...rest.slice(0, numIdx), ...rest.slice(numIdx + 4)];
+      }
+      for (const tok of extra) {
+        const maybeTone = normTone(tok);
+        if (!tone && maybeTone) tone = maybeTone;
+      }
+    }
+    return { id, label, x, y, w, h, tone };
+  }
+  if (raw && typeof raw === 'object') {
+    return {
+      id: String(raw.id ?? raw.key ?? '').trim(),
+      label: String(raw.label ?? raw.name ?? raw.title ?? '').trim(),
+      x: num(raw.x),
+      y: num(raw.y),
+      w: Math.max(0, num(raw.w)),
+      h: Math.max(0, num(raw.h)),
+      tone: normTone(raw.tone),
+    };
+  }
+  return null;
+}
+
+function normChain(raw, nodeMap) {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const m = trimmed.match(/^([^:：|]+?)\s*[:：|]\s*(.+)$/);
+    if (!m) return null;
+    const label = m[1].trim();
+    let tokens = m[2].split(CHAIN_SPLIT_RE).map((s) => s.trim()).filter(Boolean);
+    if (nodeMap && nodeMap.size > 0) {
+      const matched = tokens.filter((t) => nodeMap.has(t));
+      if (matched.length > 0) tokens = matched;
+    }
+    if (!label || !tokens.length) return null;
+    return { id: label, label, nodes: tokens };
+  }
+  if (raw && typeof raw === 'object') {
+    const label = String(raw.label ?? raw.name ?? raw.title ?? '').trim();
+    const id = String(raw.id ?? label).trim();
+    const rawNodes = raw.nodes ?? raw.path ?? raw.steps;
+    let tokens = [];
+    if (Array.isArray(rawNodes)) {
+      tokens = rawNodes.map((v) => String(v ?? '').trim()).filter(Boolean);
+    } else if (typeof rawNodes === 'string') {
+      tokens = rawNodes.split(CHAIN_SPLIT_RE).map((s) => s.trim()).filter(Boolean);
+    }
+    if (nodeMap && nodeMap.size > 0) {
+      const matched = tokens.filter((t) => nodeMap.has(t));
+      if (matched.length > 0) tokens = matched;
+    }
+    if (!label || !tokens.length) return null;
+    return { id: id || label, label, nodes: tokens };
+  }
+  return null;
+}
+
+export function normalizeTopoSpec(spec) {
+  const s = spec && typeof spec === 'object' ? spec : {};
+  const marks = s.marks && typeof s.marks === 'object' ? s.marks : null;
+  const nodes = (Array.isArray(s.nodes) ? s.nodes : []).map((n) => normNode(n, marks)).filter(Boolean);
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const links = (Array.isArray(s.links) ? s.links : []).map(normLink).filter((l) => l && nodeMap.has(l.from) && nodeMap.has(l.to));
+  const zones = (Array.isArray(s.zones) ? s.zones : []).map(normZone).filter(Boolean);
+  const chains = (Array.isArray(s.chains) ? s.chains : []).map((c) => normChain(c, nodeMap)).filter(Boolean);
+  return { nodes, links, zones, chains };
 }
 
 function layoutTopology(nodes, zones) {
@@ -131,6 +372,7 @@ function layoutTopology(nodes, zones) {
 
   const normZones = zones.map((z) => ({
     raw: z,
+    id: String(z.id ?? '').trim(),
     x: num(z.x),
     y: num(z.y),
     w: Math.max(0, num(z.w)),
@@ -140,14 +382,16 @@ function layoutTopology(nodes, zones) {
     members: new Set(),
   }));
 
-  // Track which nodes originally belonged to each zone (by explicit zone name or containment)
+  // Track which nodes originally belonged to each zone (by id, explicit zone name, or containment)
   for (const z of normZones) {
+    const zId = z.id.toLowerCase();
     const zLbl = z.label.trim().toLowerCase();
     for (const n of nodes) {
       const nZone = n.zone.trim().toLowerCase();
+      const byId = Boolean(zId && nZone && nZone === zId);
       const byName = Boolean(zLbl && nZone && (nZone === zLbl || zLbl.includes(nZone) || nZone.includes(zLbl)));
       const byGeom = z.w > 0 && z.h > 0 && n.x >= z.x && n.x <= z.x + z.w && n.y >= z.y && n.y <= z.y + z.h;
-      if (byName || byGeom) z.members.add(n);
+      if (byId || byName || byGeom) z.members.add(n);
     }
   }
 
@@ -301,36 +545,36 @@ export function isRichTopoSpec(spec) {
   if (!spec || typeof spec !== 'object') return false;
   const nodes = Array.isArray(spec.nodes) ? spec.nodes : [];
   const links = Array.isArray(spec.links) ? spec.links : [];
-  const hasNodeDetails = nodes.some((n) => n && (n.detail || n.responsibilities || n.tech || n.flows || n.role || n.metrics));
+  const zones = Array.isArray(spec.zones) ? spec.zones : [];
+  const chains = Array.isArray(spec.chains) ? spec.chains : [];
+  const hasStringShorthand =
+    nodes.some((n) => typeof n === 'string' && n.trim()) ||
+    links.some((l) => typeof l === 'string' && l.trim()) ||
+    zones.some((z) => typeof z === 'string' && z.trim()) ||
+    chains.some((c) => typeof c === 'string' && c.trim());
+  if ((spec.at != null || spec.via != null || (Array.isArray(spec.steps) && spec.steps.length > 0)) && !hasStringShorthand) {
+    return false;
+  }
+  const hasNodeDetails = nodes.some((n) => (typeof n === 'string' && n.trim()) || (n && (n.detail || n.responsibilities || n.tech || n.flows || n.role || n.metrics || n.zone)));
   const hasRichLinks = links.some((l) => (l && !Array.isArray(l)) || (Array.isArray(l) && l.length >= 3 && l[2] !== 'wireless'));
-  const hasChains = Array.isArray(spec.chains) && spec.chains.length > 0;
-  return hasNodeDetails || hasRichLinks || hasChains;
+  const hasRichZones = zones.some((z) => (typeof z === 'string' && z.trim()) || (z && typeof z === 'object' && !(num(z.w) > 0 && num(z.h) > 0)));
+  const hasChains = chains.length > 0;
+  return hasNodeDetails || hasRichLinks || hasRichZones || hasChains;
 }
 
 export function renderInteractiveTopoView(spec, ctx) {
-  const rawNodes = Array.isArray(spec.nodes) ? spec.nodes.filter((n) => n && n.id != null) : [];
-  const nodes = rawNodes.map((n) => ({
-    id: String(n.id),
-    x: num(n.x, 80),
-    y: num(n.y, 80),
-    w: 140,
-    h: 56,
-    icon: String(n.icon || 'server').toLowerCase(),
-    label: String(n.label ?? n.name ?? n.id),
-    sub: String(n.sub ?? n.subtitle ?? ''),
-    zone: String(n.zone ?? n.boundary ?? ''),
-    tone: normTone(n.tone || (spec.marks && spec.marks[String(n.id)])),
-    role: String(n.role ?? n.detail ?? ''),
-    responsibilities: Array.isArray(n.responsibilities) ? n.responsibilities.map(String) : [],
-    tech: Array.isArray(n.tech) ? n.tech.map(String) : (typeof n.tech === 'string' && n.tech ? [n.tech] : []),
-    flows: String(n.flows ?? ''),
-    metrics: Array.isArray(n.metrics) ? n.metrics : [],
-  }));
+  const { nodes, links, zones: rawZones, chains } = normalizeTopoSpec(spec);
+  const root = el('div', 'st-wrap');
+  if (nodes.length === 0) {
+    root.appendChild(el('div', 'st-empty', '暂无可渲染的拓扑节点，请检查 nodes 数据格式'));
+    return root;
+  }
 
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-  const links = (Array.isArray(spec.links) ? spec.links : []).map(normLink).filter((l) => l && nodeMap.has(l.from) && nodeMap.has(l.to));
-  const rawZones = (Array.isArray(spec.zones) ? spec.zones : []).filter((z) => z && typeof z === 'object');
-  const chains = (Array.isArray(spec.chains) ? spec.chains : []).filter((c) => c && typeof c === 'object' && c.label);
+  const zoneLabelById = new Map();
+  for (const z of rawZones) {
+    if (z.id && z.label) zoneLabelById.set(z.id.toLowerCase(), z.label);
+  }
 
   const zones = layoutTopology(nodes, rawZones);
 
@@ -359,8 +603,6 @@ export function renderInteractiveTopoView(spec, ctx) {
   let selectedId = ctx.state.get('topo:selected') || (nodes.find((n) => n.role || n.responsibilities.length || n.tech.length)?.id ?? nodes[0]?.id ?? '');
   let activeChain = ctx.state.get('topo:chain') || 'all';
   const uid = `st-${Math.random().toString(36).slice(2, 8)}`;
-
-  const root = el('div', 'st-wrap');
 
   function paint() {
     root.innerHTML = '';
@@ -532,7 +774,8 @@ export function renderInteractiveTopoView(spec, ctx) {
       const head = el('div', 'st-detail-hd');
       const hLeft = el('div', 'st-detail-hl');
       hLeft.appendChild(el('strong', 'st-detail-title', cur.label));
-      if (cur.zone) hLeft.appendChild(el('span', 'sb-badge is-accent', cur.zone));
+      const zoneBadge = cur.zone ? (zoneLabelById.get(cur.zone.toLowerCase()) || cur.zone) : '';
+      if (zoneBadge) hLeft.appendChild(el('span', 'sb-badge is-accent', zoneBadge));
       if (cur.sub) hLeft.appendChild(el('span', 'st-detail-sub', cur.sub));
       head.appendChild(hLeft);
       if (cur.flows) head.appendChild(el('span', 'st-detail-flow', cur.flows));
